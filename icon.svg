@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1E1B18"/>
+      <stop offset="100%" stop-color="#110F0D"/>
+    </linearGradient>
+    <linearGradient id="bodyOrange" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FF7A1A"/>
+      <stop offset="55%" stop-color="#E85D04"/>
+      <stop offset="100%" stop-color="#C2410C"/>
+    </linearGradient>
+    <linearGradient id="hoodHighlight" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FF9642"/>
+      <stop offset="100%" stop-color="#EA580C"/>
+    </linearGradient>
+    <linearGradient id="glassGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#383532"/>
+      <stop offset="50%" stop-color="#23201E"/>
+      <stop offset="100%" stop-color="#181614"/>
+    </linearGradient>
+    <linearGradient id="satinPlatinum" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F1F5F9"/>
+      <stop offset="52%" stop-color="#CBD5E1"/>
+      <stop offset="100%" stop-color="#94A3B8"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 100% Full-bleed square obsidian automotive tile (no pre-rounded rx or inner border — iOS & Android apply native superellipse/mask cleanly) -->
+  <rect width="512" height="512" fill="url(#bgGrad)"/>
+  <radialGradient id="ambientGlow" cx="50%" cy="48%" r="52%">
+    <stop offset="0%" stop-color="#EA580C" stop-opacity="0.18"/>
+    <stop offset="100%" stop-color="#110F0D" stop-opacity="0"/>
+  </radialGradient>
+  <rect width="512" height="512" fill="url(#ambientGlow)"/>
+
+  <!-- Artwork centered inside 80% safe-zone (x/y: 72..440) for both iOS full-bleed & Android maskable -->
+  <g transform="translate(256 256) scale(0.82) translate(-256 -274)">
+    <!-- Subtle compass ring behind the Jeep -->
+    <circle cx="256" cy="256" r="176" fill="none" stroke="#E85D04" stroke-opacity="0.18" stroke-width="3.2" stroke-dasharray="10 8"/>
+    <circle cx="256" cy="256" r="144" fill="#E85D04" fill-opacity="0.06"/>
+
+    <!-- Mud-terrain tires (left & right) -->
+    <g fill="#0A0908" stroke="#2B2723" stroke-width="3">
+      <rect x="68" y="276" width="64" height="136" rx="18"/>
+      <rect x="380" y="276" width="64" height="136" rx="18"/>
+    </g>
+    <!-- Tire tread notches -->
+    <g fill="#26221E">
+      <rect x="74" y="294" width="52" height="10" rx="4"/>
+      <rect x="74" y="320" width="52" height="10" rx="4"/>
+      <rect x="74" y="346" width="52" height="10" rx="4"/>
+      <rect x="74" y="372" width="52" height="10" rx="4"/>
+      <rect x="386" y="294" width="52" height="10" rx="4"/>
+      <rect x="386" y="320" width="52" height="10" rx="4"/>
+      <rect x="386" y="346" width="52" height="10" rx="4"/>
+      <rect x="386" y="372" width="52" height="10" rx="4"/>
+    </g>
+
+    <!-- Differential & axle bar -->
+    <rect x="126" y="366" width="260" height="14" rx="6" fill="#24201C"/>
+    <circle cx="256" cy="373" r="18" fill="#1C1916" stroke="#36302A" stroke-width="3"/>
+
+    <!-- Side mirrors physically connected to cabin pillars via stout arms -->
+    <rect x="110" y="166" width="22" height="9" rx="3" fill="#1C1917"/>
+    <rect x="380" y="166" width="22" height="9" rx="3" fill="#1C1917"/>
+    <rect x="88" y="156" width="28" height="26" rx="7" fill="#26221F" stroke="#3B3530" stroke-width="2.2"/>
+    <rect x="396" y="156" width="28" height="26" rx="7" fill="#26221F" stroke="#3B3530" stroke-width="2.2"/>
+
+    <!-- Jeep Wrangler Cabin / Windshield Frame in Punk'n Orange -->
+    <path d="M132 108 C132 96, 142 90, 156 90 L356 90 C370 90, 380 96, 380 108 L394 204 L118 204 Z" fill="url(#bodyOrange)" stroke="#9A3412" stroke-width="3"/>
+    <!-- Matte Anthracite Hardtop roof cap -->
+    <path d="M148 90 L364 90 C372 90, 376 82, 366 80 L146 80 C136 82, 140 90, 148 90 Z" fill="#14171D"/>
+    <!-- Windshield glass -->
+    <path d="M148 110 L364 110 L374 188 L138 188 Z" fill="url(#glassGrad)"/>
+    <!-- Windshield reflection & rearview mirror -->
+    <polygon points="162,114 208,114 176,184 148,184" fill="#FFFFFF" fill-opacity="0.08"/>
+    <rect x="238" y="116" width="36" height="10" rx="4" fill="#12100E"/>
+
+    <!-- Body-Color Punk'n Orange Sahara Fender Flares + Dark Lower Arch Trim -->
+    <path d="M72 252 L134 224 L138 286 L66 286 Z" fill="url(#bodyOrange)" stroke="#9A3412" stroke-width="2.5"/>
+    <path d="M440 252 L378 224 L374 286 L446 286 Z" fill="url(#bodyOrange)" stroke="#9A3412" stroke-width="2.5"/>
+    <rect x="66" y="283" width="72" height="9" rx="4" fill="#14171D"/>
+    <rect x="374" y="283" width="72" height="9" rx="4" fill="#14171D"/>
+    <!-- Sahara LED DRL / Amber fender strips -->
+    <rect x="76" y="262" width="38" height="8" rx="4" fill="#FFFBEB"/>
+    <rect x="76" y="268" width="38" height="4" rx="2" fill="#F59E0B"/>
+    <rect x="398" y="262" width="38" height="8" rx="4" fill="#FFFBEB"/>
+    <rect x="398" y="268" width="38" height="4" rx="2" fill="#F59E0B"/>
+
+    <!-- Sculpted Wrangler Sahara Hood -->
+    <path d="M126 202 L386 202 L376 228 L136 228 Z" fill="url(#hoodHighlight)"/>
+    <path d="M180 202 L332 202 L324 216 L188 216 Z" fill="#C2410C" fill-opacity="0.35"/>
+
+    <!-- Iconic Punk'n Orange Front Grille Faceplate -->
+    <rect x="130" y="220" width="252" height="108" rx="22" fill="url(#bodyOrange)" stroke="#9A3412" stroke-width="3"/>
+
+    <!-- Round Halo LED Headlights with Satin Platinum Sahara Bezels -->
+    <g>
+      <circle cx="164" cy="264" r="26" fill="url(#satinPlatinum)" stroke="#64748B" stroke-width="1.5"/>
+      <circle cx="164" cy="264" r="21" fill="#181512"/>
+      <circle cx="164" cy="264" r="17" fill="#FFFBEB" stroke="#FDE68A" stroke-width="3"/>
+      <circle cx="164" cy="264" r="7.5" fill="#FFFFFF"/>
+
+      <circle cx="348" cy="264" r="26" fill="url(#satinPlatinum)" stroke="#64748B" stroke-width="1.5"/>
+      <circle cx="348" cy="264" r="21" fill="#181512"/>
+      <circle cx="348" cy="264" r="17" fill="#FFFBEB" stroke="#FDE68A" stroke-width="3"/>
+      <circle cx="348" cy="264" r="7.5" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Iconic 7-Slot Jeep Wrangler Grille with Body-Color Orange Surrounds -->
+    <g fill="url(#hoodHighlight)" stroke="#9A3412" stroke-width="1.2">
+      <rect x="195" y="236" width="14" height="76" rx="7"/>
+      <rect x="213" y="236" width="14" height="76" rx="7"/>
+      <rect x="231" y="236" width="14" height="76" rx="7"/>
+      <rect x="249" y="236" width="14" height="76" rx="7"/>
+      <rect x="267" y="236" width="14" height="76" rx="7"/>
+      <rect x="285" y="236" width="14" height="76" rx="7"/>
+      <rect x="303" y="236" width="14" height="76" rx="7"/>
+    </g>
+    <g fill="#111317">
+      <rect x="197.5" y="239" width="9" height="70" rx="4.5"/>
+      <rect x="215.5" y="239" width="9" height="70" rx="4.5"/>
+      <rect x="233.5" y="239" width="9" height="70" rx="4.5"/>
+      <rect x="251.5" y="239" width="9" height="70" rx="4.5"/>
+      <rect x="269.5" y="239" width="9" height="70" rx="4.5"/>
+      <rect x="287.5" y="239" width="9" height="70" rx="4.5"/>
+      <rect x="305.5" y="239" width="9" height="70" rx="4.5"/>
+    </g>
+
+    <!-- Sahara Front Bumper with Satin Silver Center Insert & Black Tow Hooks -->
+    <rect x="78" y="318" width="356" height="42" rx="14" fill="#1F1D1B" stroke="#38322D" stroke-width="3"/>
+    <circle cx="116" cy="339" r="11" fill="url(#satinPlatinum)"/>
+    <circle cx="116" cy="339" r="7.5" fill="#FEF9C3"/>
+    <circle cx="396" cy="339" r="11" fill="url(#satinPlatinum)"/>
+    <circle cx="396" cy="339" r="7.5" fill="#FEF9C3"/>
+    <rect x="196" y="327" width="120" height="24" rx="8" fill="url(#satinPlatinum)" stroke="#64748B" stroke-width="1.5"/>
+    <rect x="214" y="333" width="84" height="12" rx="4" fill="#181614"/>
+    <rect x="166" y="323" width="18" height="31" rx="6" fill="#121110" stroke="#3F3B37" stroke-width="2"/>
+    <rect x="328" y="323" width="18" height="31" rx="6" fill="#121110" stroke="#3F3B37" stroke-width="2"/>
+
+    <!-- Clean Orange Trail Badge / GPS Pin Chevron within Safe Zone -->
+    <path d="M218 422 L294 422 C302 422, 306 431, 300 437 L264 466 C259 470, 253 470, 248 466 L212 437 C206 431, 210 422, 218 422 Z" fill="url(#bodyOrange)"/>
+    <circle cx="256" cy="439" r="7.5" fill="#FFF7ED"/>
+  </g>
+</svg>

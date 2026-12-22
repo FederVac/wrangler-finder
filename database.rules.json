@@ -1,0 +1,20 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "stanze": {
+      ".read": false,
+      ".write": false,
+      "$chiave_segreta": {
+        ".read": "$chiave_segreta.length >= 12",
+        ".write": "$chiave_segreta.length >= 12",
+        "parcheggi": {
+          ".indexOn": ["ts"],
+          "$parcheggio_id": {
+            ".validate": "!newData.exists() || (newData.hasChildren(['lat', 'lng']) && (newData.child('lat').isNumber() || (newData.child('lat').isString() && newData.child('lat').val().length <= 32)) && (newData.child('lng').isNumber() || (newData.child('lng').isString() && newData.child('lng').val().length <= 32)))"
+          }
+        }
+      }
+    }
+  }
+}
