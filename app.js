@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v1.5';
+  const APP_VERSION = 'v1.7';
 
   // Immutable storage keys across all app versions (guarantees zero data/server loss on PWA updates!)
   const STORAGE_KEYS = {
@@ -592,12 +592,15 @@
     return dirs[idx];
   }
 
-  function describeRadarGuidance(relativeAngleDeg, distanceMeters, targetAzimuthDeg = 0) {
+  function describeRadarGuidance(relativeAngleDeg, distanceMeters, targetAzimuthDeg = 0, exactWalkMeters = null) {
     const dist = Math.max(0, distanceMeters);
     const absAngle = Math.abs(relativeAngleDeg);
-    const walkMeters = Math.round(dist * 1.25);
+    const walkMeters =
+      typeof exactWalkMeters === 'number' && Number.isFinite(exactWalkMeters) && exactWalkMeters > 0
+        ? Math.round(exactWalkMeters)
+        : Math.round(dist * 1.24);
     const steps = Math.max(1, Math.round(walkMeters / 0.74));
-    const minutes = Math.max(1, Math.round(walkMeters / 76));
+    const minutes = Math.max(1, Math.round(walkMeters / (1.35 * 60)));
 
     let proximity = 'far';
     if (dist <= 10) proximity = 'here';
@@ -638,10 +641,16 @@
     };
   }
 
-  function computeWalkingMinutes(straightLineMeters) {
-    if (!Number.isFinite(straightLineMeters)) return 1;
-    const walkMeters = Math.round(straightLineMeters * 1.28);
-    return Math.max(1, Math.round(walkMeters / 76));
+  function computeWalkingMinutes(straightLineMeters, exactWalkMeters = null) {
+    const walkMeters =
+      typeof exactWalkMeters === 'number' && Number.isFinite(exactWalkMeters) && exactWalkMeters > 0
+        ? exactWalkMeters
+        : Number.isFinite(straightLineMeters)
+          ? straightLineMeters * 1.24
+          : 0;
+    if (walkMeters <= 0) return 1;
+    // True pedestrian pace ~1.35 m/s (81 m/min)
+    return Math.max(1, Math.round(walkMeters / (1.35 * 60)));
   }
 
   function shortenStreetAddress(address, fallbackLat = 0, fallbackLng = 0) {
@@ -867,7 +876,11 @@
     userCoords: null,
     liveUserWatchId: null,
     compassAttached: false,
+    walkRouteRawCoords: null,
+    walkRouteSpotKey: '',
+    walkRouteRemainingMeters: null,
     walkRouteCoords: null,
+    walkRouteDistanceMeters: null,
     walkRouteTargetKey: '',
     undoRecordsSnapshot: null,
     undoCreatedId: null,
@@ -890,7 +903,7 @@
     hasAbsoluteCompass: false,
     iosPermissionGranted: false,
     deviceHeading: 242,
-    deviceBeta: 42,
+    deviceBeta: 32,
     deviceGamma: 0,
     simHeading: 242,
     simDistance: null,
@@ -921,7 +934,10 @@
   let hasFlownInitial = false;
   let audioCtx = null;
   let syncInFlightPromise = null;
-  let walkRouteInFlightKey = '';
+  let walkRouteAbortCtrl = null;
+  let walkRouteInFlightSpotKey = '';
+  let lastWalkRouteSpotKeyAttempt = '';
+  let lastWalkRouteFetchAt = 0;
   let lastHaloDataKey = '';
   let lastRouteDataKey = '';
   const enrichedSpotIds = new Set();
@@ -1660,45 +1676,205 @@
     return snapAndOrientLocally(lng, lat, 12, fallbackDeg).bearingDeg;
   }
 
-  function refreshWalkingRouteIfNeeded(userCoords, targetSpot) {
+  function walkRouteSpotKeyOf(spot) {
+    if (!spot || typeof spot.lng !== 'number' || typeof spot.lat !== 'number') return '';
+    return `${spot.lng.toFixed(5)},${spot.lat.toFixed(5)}`;
+  }
+
+  /**
+   * Projects live user coordinates onto the closest segment of `rawRouteCoords`,
+   * keeping the walking polyline 100% glued to the street centerline while trimming
+   * walked segments and calculating exact remaining walking meters in real time.
+   */
+  function projectAndTrimWalkRoute(rawRouteCoords, userCoords) {
+    if (!Array.isArray(rawRouteCoords) || rawRouteCoords.length < 2 || !userCoords) {
+      return null;
+    }
+    const uLng = Number(userCoords.lng);
+    const uLat = Number(userCoords.lat);
+    const cosLat = Math.max(0.2, Math.cos((uLat * Math.PI) / 180));
+    const mPerDegLat = 111320;
+    const mPerDegLng = 111320 * cosLat;
+
+    let bestDistSq = Infinity;
+    let bestSegIdx = 0;
+    let bestT = 0;
+    let snapLng = rawRouteCoords[0][0];
+    let snapLat = rawRouteCoords[0][1];
+
+    for (let i = 0; i < rawRouteCoords.length - 1; i++) {
+      const a = rawRouteCoords[i];
+      const b = rawRouteCoords[i + 1];
+      const ax = (a[0] - uLng) * mPerDegLng;
+      const ay = (a[1] - uLat) * mPerDegLat;
+      const bx = (b[0] - uLng) * mPerDegLng;
+      const by = (b[1] - uLat) * mPerDegLat;
+      const dx = bx - ax;
+      const dy = by - ay;
+      const lenSq = dx * dx + dy * dy;
+      let t = 0;
+      if (lenSq > 1e-6) {
+        t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / lenSq));
+      }
+      const px = ax + t * dx;
+      const py = ay + t * dy;
+      const distSq = px * px + py * py;
+      if (distSq < bestDistSq) {
+        bestDistSq = distSq;
+        bestSegIdx = i;
+        bestT = t;
+        snapLng = a[0] + t * (b[0] - a[0]);
+        snapLat = a[1] + t * (b[1] - a[1]);
+      }
+    }
+
+    const offRouteMeters = haversineMeters(uLat, uLng, snapLat, snapLng);
+    const tailStartIdx = bestT > 0.998 ? Math.min(rawRouteCoords.length - 1, bestSegIdx + 1) : bestSegIdx + 1;
+    const trimmedCoords = [[snapLng, snapLat], ...rawRouteCoords.slice(tailStartIdx)];
+    if (trimmedCoords.length < 2) {
+      const endPt = rawRouteCoords[rawRouteCoords.length - 1];
+      trimmedCoords.push([endPt[0], endPt[1]]);
+    }
+
+    let remainingMeters = 0;
+    for (let i = 0; i < trimmedCoords.length - 1; i++) {
+      remainingMeters += haversineMeters(
+        trimmedCoords[i][1],
+        trimmedCoords[i][0],
+        trimmedCoords[i + 1][1],
+        trimmedCoords[i + 1][0]
+      );
+    }
+
+    return {
+      trimmedCoords,
+      offRouteMeters,
+      remainingMeters,
+    };
+  }
+
+  function refreshWalkingRouteIfNeeded(userCoords, targetSpot, offRouteMeters = Infinity) {
     if (!userCoords || !targetSpot) return;
-    const key = `${userCoords.lng.toFixed(4)},${userCoords.lat.toFixed(4)}->${targetSpot.lng.toFixed(4)},${targetSpot.lat.toFixed(4)}`;
-    if (key === state.walkRouteTargetKey || key === walkRouteInFlightKey) return;
+    const spotKey = walkRouteSpotKeyOf(targetSpot);
+    if (!spotKey) return;
+
     const straightM = haversineMeters(userCoords.lat, userCoords.lng, targetSpot.lat, targetSpot.lng);
-    if (straightM < 12 || straightM > 4500 || navigator.onLine === false) {
+
+    // Beyond 15 km or within 10 m arrival: zero network traffic, clean direct line & straight distance
+    if (straightM < 10 || straightM > 15000) {
+      if (walkRouteAbortCtrl) {
+        walkRouteAbortCtrl.abort();
+        walkRouteAbortCtrl = null;
+      }
+      walkRouteInFlightSpotKey = '';
+      state.walkRouteRawCoords = null;
+      state.walkRouteSpotKey = '';
+      state.walkRouteRemainingMeters = null;
       state.walkRouteCoords = null;
-      state.walkRouteTargetKey = key;
+      state.walkRouteDistanceMeters = null;
+      state.walkRouteTargetKey = '';
       return;
     }
 
-    walkRouteInFlightKey = key;
-    const url = `https://router.project-osrm.org/route/v1/foot/${userCoords.lng.toFixed(6)},${userCoords.lat.toFixed(6)};${targetSpot.lng.toFixed(6)},${targetSpot.lat.toFixed(6)}?overview=full&geometries=geojson`;
-    fetchWithTimeout(url, {}, 1800)
+    if (navigator.onLine === false) {
+      return;
+    }
+
+    const hasSpotRoute = Boolean(state.walkRouteRawCoords && state.walkRouteSpotKey === spotKey);
+    const needsRefetch = !hasSpotRoute || offRouteMeters > 28;
+    if (!needsRefetch) {
+      return;
+    }
+
+    if (walkRouteInFlightSpotKey === spotKey) {
+      return;
+    }
+
+    const nowMs = Date.now();
+    if (
+      (hasSpotRoute || lastWalkRouteSpotKeyAttempt === spotKey) &&
+      nowMs - lastWalkRouteFetchAt < 5000
+    ) {
+      return;
+    }
+
+    if (walkRouteAbortCtrl) {
+      walkRouteAbortCtrl.abort();
+    }
+    const ctrl = new AbortController();
+    walkRouteAbortCtrl = ctrl;
+    walkRouteInFlightSpotKey = spotKey;
+    lastWalkRouteSpotKeyAttempt = spotKey;
+    lastWalkRouteFetchAt = nowMs;
+
+    // Tiered payload: full street precision under 2.5 km, fast simplified geometry 2.5–15 km
+    const overviewMode = straightM <= 2500 ? 'full' : 'simplified';
+    const timeoutMs = straightM <= 2500 ? 3800 : 5000;
+    const url = `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${userCoords.lng.toFixed(6)},${userCoords.lat.toFixed(6)};${targetSpot.lng.toFixed(6)},${targetSpot.lat.toFixed(6)}?overview=${overviewMode}&geometries=geojson`;
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+
+    fetch(url, { signal: ctrl.signal })
       .then((res) => (res && res.ok ? res.json() : null))
       .then((data) => {
+        const route = data && Array.isArray(data.routes) ? data.routes[0] : null;
         const coords =
-          data &&
-          Array.isArray(data.routes) &&
-          data.routes[0] &&
-          data.routes[0].geometry &&
-          Array.isArray(data.routes[0].geometry.coordinates)
-            ? data.routes[0].geometry.coordinates
+          route && route.geometry && Array.isArray(route.geometry.coordinates)
+            ? route.geometry.coordinates
             : null;
         if (coords && coords.length >= 2) {
-          state.walkRouteCoords = [
-            [userCoords.lng, userCoords.lat],
-            ...coords.slice(1, -1),
-            [targetSpot.lng, targetSpot.lat],
-          ];
-          state.walkRouteTargetKey = key;
+          state.walkRouteRawCoords = coords;
+          state.walkRouteSpotKey = spotKey;
+          state.walkRouteTargetKey = spotKey;
           lastRouteDataKey = '';
           updateMapGeoJSONAnd3DPose();
+          if (state.records[0]) {
+            renderCapsuleMetaLine(state.records[0]);
+          }
         }
       })
-      .catch(() => {})
+      .catch(() => {
+        // Keep any existing street route intact on transient network error/timeout!
+      })
       .finally(() => {
-        if (walkRouteInFlightKey === key) walkRouteInFlightKey = '';
+        clearTimeout(timer);
+        if (walkRouteAbortCtrl === ctrl) {
+          walkRouteAbortCtrl = null;
+          walkRouteInFlightSpotKey = '';
+        }
       });
+  }
+
+  function getWalkRoutePalette() {
+    const isAlice = String(state.profile || '').toLowerCase() === 'alice';
+    const isDark = state.theme === 'dark';
+    if (isAlice) {
+      return {
+        glow: isDark ? '#EC4899' : '#F472B6',
+        dash: isDark ? '#F472B6' : '#DB2777',
+      };
+    }
+    return {
+      glow: isDark ? '#0EA5E9' : '#38BDF8',
+      dash: isDark ? '#38BDF8' : '#0284C7',
+    };
+  }
+
+  function syncDriverProfileTheme() {
+    const isAlice = String(state.profile || '').toLowerCase() === 'alice';
+    document.documentElement.setAttribute('data-driver-profile', isAlice ? 'alice' : 'federico');
+    if (jeep3d && typeof jeep3d.setDriverProfile === 'function') {
+      jeep3d.setDriverProfile(state.profile);
+    }
+    if (map && mapStyleReady) {
+      const palette = getWalkRoutePalette();
+      if (map.getLayer('jeep-walk-glow')) {
+        map.setPaintProperty('jeep-walk-glow', 'line-color', palette.glow);
+      }
+      if (map.getLayer('jeep-walk-dash')) {
+        map.setPaintProperty('jeep-walk-dash', 'line-color', palette.dash);
+      }
+      map.triggerRepaint();
+    }
   }
 
   function applyMap3DLayers() {
@@ -1728,6 +1904,35 @@
     const firstSymbolLayer = style.layers.find((l) => l.type === 'symbol');
     const beforeId = firstSymbolLayer ? firstSymbolLayer.id : undefined;
 
+    // Find the first symbol layer AFTER all non-symbol transportation/road/bridge layers
+    // so main roads and bridges at zoom 11–14 NEVER cover half of the pedestrian route!
+    let lastRoadLayerIdx = -1;
+    for (let i = 0; i < style.layers.length; i++) {
+      const l = style.layers[i];
+      if (!l || l.type === 'symbol' || String(l.id || '').startsWith('jeep-')) continue;
+      const srcLayer = String(l['source-layer'] || '').toLowerCase();
+      const lid = String(l.id || '').toLowerCase();
+      if (
+        srcLayer.includes('transportation') ||
+        srcLayer.includes('road') ||
+        lid.includes('bridge') ||
+        lid.includes('highway') ||
+        lid.includes('road')
+      ) {
+        lastRoadLayerIdx = i;
+      }
+    }
+    let firstSymbolAfterRoads = null;
+    for (let i = Math.max(0, lastRoadLayerIdx + 1); i < style.layers.length; i++) {
+      const l = style.layers[i];
+      if (l && l.type === 'symbol' && !String(l.id || '').startsWith('jeep-')) {
+        firstSymbolAfterRoads = l;
+        break;
+      }
+    }
+    const routeBeforeId = firstSymbolAfterRoads ? firstSymbolAfterRoads.id : undefined;
+    const walkPalette = getWalkRoutePalette();
+
     // Ensure crisp flat building footprints exist if the base style omitted them (ZERO 3D extrusion!)
     const hasFlatBuildings = style.layers.some(
       (l) => l.type === 'fill' && String(l['source-layer'] || '').toLowerCase().includes('building')
@@ -1754,7 +1959,7 @@
       }
     }
 
-    // 1. Subtle True-Meter 64-Vertex Geodesic GNSS Accuracy Halo (± X m) on the asphalt (below labels)
+    // 1. Subtle True-Meter 64-Vertex Geodesic GNSS Accuracy Halo (± X m) on the asphalt (above roads, below labels)
     if (!map.getSource('jeep-accuracy-halo')) {
       map.addSource('jeep-accuracy-halo', {
         type: 'geojson',
@@ -1773,7 +1978,7 @@
             'fill-opacity': isDark ? 0.08 : 0.09,
           },
         },
-        beforeId
+        routeBeforeId
       );
     }
 
@@ -1791,11 +1996,11 @@
             'line-opacity': isDark ? 0.58 : 0.62,
           },
         },
-        beforeId
+        routeBeforeId
       );
     }
 
-    // 2. Luminous Pedestrian Walking Path connecting Live 3D User Beacon -> 3D Wrangler Sahara
+    // 2. Luminous Pedestrian Walking Path connecting Live 3D User Figurine -> 3D Wrangler Sahara
     if (!map.getSource('jeep-walk-route')) {
       map.addSource('jeep-walk-route', {
         type: 'geojson',
@@ -1811,14 +2016,16 @@
           source: 'jeep-walk-route',
           layout: { 'line-cap': 'round', 'line-join': 'round' },
           paint: {
-            'line-color': isDark ? '#00D2FF' : '#0284C7',
+            'line-color': walkPalette.glow,
             'line-width': 7.5,
-            'line-opacity': isDark ? 0.22 : 0.18,
+            'line-opacity': isDark ? 0.24 : 0.2,
             'line-blur': 2.5,
           },
         },
-        beforeId
+        routeBeforeId
       );
+    } else {
+      map.setPaintProperty('jeep-walk-glow', 'line-color', walkPalette.glow);
     }
 
     if (!map.getLayer('jeep-walk-dash')) {
@@ -1829,27 +2036,35 @@
           source: 'jeep-walk-route',
           layout: { 'line-cap': 'round', 'line-join': 'round' },
           paint: {
-            'line-color': isDark ? '#67E8F9' : '#0369A1',
-            'line-width': 3.1,
+            'line-color': walkPalette.dash,
+            'line-width': 3.2,
             'line-dasharray': [1.4, 2.2],
-            'line-opacity': isDark ? 0.92 : 0.88,
+            'line-opacity': isDark ? 0.94 : 0.9,
           },
         },
-        beforeId
+        routeBeforeId
       );
+    } else {
+      map.setPaintProperty('jeep-walk-dash', 'line-color', walkPalette.dash);
     }
 
-    // 3. Dual-3D Custom WebGL Layer (Wrangler Sahara + Live 3D User Navigator Beacon)
+    // 3. Dual-3D Custom WebGL Layer (Wrangler Sahara + Live 3D Sibling Figurine)
     // Added strictly AT THE TOP of the layer stack (no beforeId) so street names NEVER stamp on the Jeep hood!
     if (!jeep3d && window.JeepWrangler3D) {
       jeep3d = window.JeepWrangler3D.createJeep3DController();
     }
     if (jeep3d && !map.getLayer('jeep-3d-wrangler')) {
       jeep3d.setDaylight(!isDark);
+      if (typeof jeep3d.setDriverProfile === 'function') {
+        jeep3d.setDriverProfile(state.profile);
+      }
       jeep3d.setPaused(document.hidden || state.radarOpen);
       map.addLayer(jeep3d.layer);
     } else if (jeep3d) {
       jeep3d.setDaylight(!isDark);
+      if (typeof jeep3d.setDriverProfile === 'function') {
+        jeep3d.setDriverProfile(state.profile);
+      }
     }
 
     updateMapGeoJSONAnd3DPose();
@@ -1905,16 +2120,36 @@
     }
 
     if (state.userCoords && !state.isRefining) {
-      refreshWalkingRouteIfNeeded(state.userCoords, activeSpot);
-      const targetKey = `${state.userCoords.lng.toFixed(4)},${state.userCoords.lat.toFixed(4)}->${activeSpot.lng.toFixed(4)},${activeSpot.lat.toFixed(4)}`;
-      const coords =
-        state.walkRouteCoords && state.walkRouteTargetKey === targetKey
-          ? state.walkRouteCoords
-          : [
-              [state.userCoords.lng, state.userCoords.lat],
-              [activeSpot.lng, activeSpot.lat],
-            ];
-      const routeKey = `${state.userCoords.lng.toFixed(6)},${state.userCoords.lat.toFixed(6)}->${activeSpot.lng.toFixed(6)},${activeSpot.lat.toFixed(6)}:${coords.length}`;
+      const spotKey = walkRouteSpotKeyOf(activeSpot);
+      let coords;
+      if (state.walkRouteRawCoords && state.walkRouteSpotKey === spotKey) {
+        const proj = projectAndTrimWalkRoute(state.walkRouteRawCoords, state.userCoords);
+        coords = proj ? proj.trimmedCoords : state.walkRouteRawCoords;
+        const remM = proj ? proj.remainingMeters : null;
+        state.walkRouteCoords = coords;
+        state.walkRouteRemainingMeters = remM;
+        state.walkRouteDistanceMeters = remM;
+        if (typeof remM === 'number' && Math.abs((state._lastMetaRemM || 0) - remM) >= 8) {
+          state._lastMetaRemM = remM;
+          renderCapsuleMetaLine(current);
+        }
+        refreshWalkingRouteIfNeeded(
+          state.userCoords,
+          activeSpot,
+          proj ? proj.offRouteMeters : Infinity
+        );
+      } else {
+        state.walkRouteCoords = null;
+        state.walkRouteRemainingMeters = null;
+        state.walkRouteDistanceMeters = null;
+        coords = [
+          [state.userCoords.lng, state.userCoords.lat],
+          [activeSpot.lng, activeSpot.lat],
+        ];
+        refreshWalkingRouteIfNeeded(state.userCoords, activeSpot, Infinity);
+      }
+      const firstPt = coords[0];
+      const routeKey = `${firstPt[0].toFixed(6)},${firstPt[1].toFixed(6)}->${activeSpot.lng.toFixed(6)},${activeSpot.lat.toFixed(6)}:${coords.length}`;
       if (routeSrc && routeKey !== lastRouteDataKey) {
         lastRouteDataKey = routeKey;
         routeSrc.setData({
@@ -2924,6 +3159,7 @@
         ? 'Guidatore attivo Alice: tocca per passare a Federico'
         : 'Guidatore attivo Federico: tocca per passare ad Alice'
     );
+    syncDriverProfileTheme();
   }
 
   function applyAudioUI() {
@@ -3001,11 +3237,16 @@
 
     let walkPart = formatRelativeTime(current.ts).split('·')[0].trim();
     if (state.userCoords) {
-      const meters = haversineMeters(state.userCoords.lat, state.userCoords.lng, current.lat, current.lng);
-      const mins = computeWalkingMinutes(meters);
+      const straightMeters = haversineMeters(state.userCoords.lat, state.userCoords.lng, current.lat, current.lng);
+      const spotKey = walkRouteSpotKeyOf(current);
+      const exactWalkMeters =
+        state.walkRouteSpotKey === spotKey && typeof state.walkRouteRemainingMeters === 'number'
+          ? state.walkRouteRemainingMeters
+          : null;
+      const mins = computeWalkingMinutes(straightMeters, exactWalkMeters);
       const hasBadges = Boolean(current.remindAt || current.note);
       walkPart = hasBadges ? `${mins} min` : `${mins} min a piedi`;
-      $('menuUserDistLabel').textContent = `${Math.round(meters)} m`;
+      $('menuUserDistLabel').textContent = `${Math.round(exactWalkMeters || straightMeters)} m`;
     } else {
       $('menuUserDistLabel').textContent = 'Attiva';
     }
@@ -3561,7 +3802,15 @@
     state.arrowCos += (Math.cos(aRad) - state.arrowCos) * alpha;
     state.displayArrowAngle = (Math.atan2(state.arrowSin, state.arrowCos) * 180) / Math.PI;
 
-    const guidance = describeRadarGuidance(relAngle, effectiveDistance, targetAzimuth);
+    const exactWalkMeters =
+      state.simDistance === null &&
+      state.userCoords &&
+      current &&
+      state.walkRouteSpotKey === walkRouteSpotKeyOf(current) &&
+      typeof state.walkRouteRemainingMeters === 'number'
+        ? state.walkRouteRemainingMeters
+        : null;
+    const guidance = describeRadarGuidance(relAngle, effectiveDistance, targetAzimuth, exactWalkMeters);
     const overlay = $('radarOverlay');
     if (radarDomCache.proximity !== guidance.proximity) {
       radarDomCache.proximity = guidance.proximity;
@@ -4892,16 +5141,12 @@
     syncVaultToIndexedDB,
     readVaultFromIndexedDB,
     restoreFromVaultIfMissing,
-    getState: () => ({
-      mode: state.mode,
-      config: { ...state.config },
-      profile: state.profile,
-      theme: state.theme,
-      soundEnabled: state.soundEnabled,
-    }),
+    projectAndTrimWalkRoute,
+    syncDriverProfileTheme,
     triggerJeepFeedback,
     getMap: () => map,
     getJeep3D: () => jeep3d,
+    getRadarCompass3D: () => radarCompass3d,
     getState: () => state,
   };
 

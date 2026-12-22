@@ -22,9 +22,10 @@
   --accent-jeep: #F45300;
   --accent-jeep-active: #FF6B1F;
   --accent-on-jeep: #090B0F;
-  --accent-ring-fede: #F45300;
-  --accent-ring-alice: #F59E0B;
-  --accent-alice-ink: #FEF3C7;
+  --accent-ring-fede: #38BDF8;
+  --accent-fede-ink: #E0F2FE;
+  --accent-ring-alice: #F472B6;
+  --accent-alice-ink: #FCE7F3;
 
   --status-safe: #6EE7B7;
   --status-warn: #FCD34D;
@@ -73,9 +74,10 @@
   --accent-jeep: #EA4F00;
   --accent-jeep-active: #D44600;
   --accent-on-jeep: #FFFFFF;
-  --accent-ring-fede: #EA4F00;
-  --accent-ring-alice: #B45309;
-  --accent-alice-ink: #92400E;
+  --accent-ring-fede: #0284C7;
+  --accent-fede-ink: #0C4A6E;
+  --accent-ring-alice: #DB2777;
+  --accent-alice-ink: #9D174D;
 
   --status-safe: #047857;
   --status-warn: #B45309;
@@ -305,7 +307,7 @@ textarea {
 }
 
 .pilot-key-icon {
-  color: var(--accent-jeep);
+  color: var(--accent-ring-fede);
   flex-shrink: 0;
 }
 
@@ -316,6 +318,7 @@ textarea {
   z-index: 20;
   border-width: 1.5px;
   border-color: var(--accent-ring-fede);
+  color: var(--accent-fede-ink);
 }
 
 .orb-top-left[data-driver="Alice"] {
@@ -1604,8 +1607,9 @@ textarea {
 
 .radar-3d-stage {
   position: relative;
-  width: min(86vw, 332px);
-  height: min(74vw, 286px);
+  width: min(84vw, 326px);
+  height: min(81vw, 314px);
+  max-height: 44dvh;
   display: flex;
   align-items: center;
   justify-content: center;

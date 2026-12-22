@@ -1,6 +1,6 @@
-const APP_VERSION = '1.5.0';
-const CACHE_NAME = 'wrangler-shell-v9';
-const TILE_CACHE = 'wrangler-tiles-v9';
+const APP_VERSION = '1.7.0';
+const CACHE_NAME = 'wrangler-shell-v11';
+const TILE_CACHE = 'wrangler-tiles-v11';
 
 const APP_SHELL = [
   './',
@@ -8,6 +8,10 @@ const APP_SHELL = [
   './styles.css',
   './jeep3d.js',
   './app.js',
+  './wrangler-sahara.glb',
+  './compass-3d.glb',
+  './user-fede.glb',
+  './user-alice.glb',
   './manifest.webmanifest',
   './maplibre-gl.css',
   './maplibre-gl.js',
@@ -78,11 +82,12 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Never cache live Firebase Realtime DB, OSRM Nearest, or Nominatim reverse geocoding
+  // Never cache live Firebase Realtime DB, pedestrian/road OSRM routing, or Nominatim reverse geocoding
   if (
     url.hostname.includes('firebasedatabase.app') ||
     url.hostname.includes('firebaseio.com') ||
     url.hostname.includes('nominatim.openstreetmap.org') ||
+    url.hostname.includes('routing.openstreetmap.de') ||
     url.hostname.includes('router.project-osrm.org')
   ) {
     return;
@@ -112,20 +117,21 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (url.origin === self.location.origin) {
-    const isImmutable = Array.from(IMMUTABLE_ASSETS).some((suffix) => url.pathname.endsWith(suffix));
+    const isImmutable =
+      url.pathname.endsWith('.glb') ||
+      Array.from(IMMUTABLE_ASSETS).some((suffix) => url.pathname.endsWith(suffix));
 
-    // Cache-first for heavy static WebGL runtimes & icons (0ms read on warm launch)
+    // Versioned cache-first (scoped to CACHE_NAME) for static WebGL runtimes, Sculta .glb models & icons (0ms warm load!)
     if (isImmutable) {
       event.respondWith(
-        caches.match(request).then((cached) => {
+        caches.open(CACHE_NAME).then(async (cache) => {
+          const cached = await cache.match(request);
           if (cached) return cached;
-          return fetch(request).then((response) => {
-            if (response && response.ok) {
-              const copy = response.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-            }
-            return response;
-          });
+          const response = await fetch(request);
+          if (response && response.ok) {
+            cache.put(request, response.clone());
+          }
+          return response;
         })
       );
       return;
@@ -141,7 +147,9 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         } catch {
-          return (await cache.match(request)) || cache.match('./index.html');
+          const cached = await cache.match(request);
+          if (cached) return cached;
+          return request.mode === 'navigate' ? cache.match('./index.html') : Response.error();
         }
       })
     );

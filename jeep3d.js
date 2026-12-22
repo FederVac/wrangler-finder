@@ -1,20 +1,20 @@
 /**
- * jeep3d.js — Real-Time 3D Jeep Wrangler Sahara Unlimited (JL) Diorama Layer
- * Integrates Three.js r160 directly into MapLibre GL JS WebGL context (CustomLayerInterface 3D).
- *
- * Authentic Jeep Wrangler Sahara (JL) signature details:
- *   1. Body-color Punk'n Metallic Orange painted trapezoidal fender flares (with thin black inner lip)
- *   2. Wide Sahara black moulded side steps running between front and rear fenders
- *   3. Body-color Punk'n Metallic Orange surrounds around all 7 front grille slots + Satin Platinum / Silver round LED headlight bezels & front bumper applique
- *   4. Black tow hooks & clean sculpted Sahara hood (no Rubicon vents or red hooks)
- *   5. Bi-color machine-faced diamond silver / anthracite 5-spoke Sahara alloy wheels + matching 5th spare
+ * jeep3d.js — Real-Time 3D Sculta GLB Diorama & Compass Engine
+ * Integrates Three.js r160 directly into MapLibre GL JS WebGL context (CustomLayerInterface 3D)
+ * with strictly on-demand rendering (0.0 FPS idle) and cached zero-dependency binary .glb loading:
+ *   - ./wrangler-sahara.glb : European-spec Jeep Wrangler Unlimited (JLU) Sahara 4-Door
+ *   - ./compass-3d.glb      : Rounded ~21° 3D Gyroscopic Compass & Bicolore Needle
+ *   - ./user-fede.glb       : Federico figurine (blond middle-part hair + sky-blue theme)
+ *   - ./user-alice.glb      : Alice figurine (chestnut tied ponytail + rose-pink theme)
  */
 (() => {
   'use strict';
 
-  // Carriage-fitting Sahara scale on smartphone road map (~2.08 at street zoom)
   const DIORAMA_SCALE = 2.08;
-  const USER_BEACON_SCALE = 2.45;
+  const USER_BEACON_SCALE = 2.32;
+
+  // In-memory Promise cache so each .glb is fetched & parsed at most once per session
+  const glbPromiseCache = new Map();
 
   function shortestDegDiff(a, b) {
     let d = ((b - a + 540) % 360) - 180;
@@ -79,83 +79,10 @@
   }
 
   /**
-   * Shared GPU BufferGeometries for all 5 Sahara 18" bi-color diamond-cut alloy wheels.
-   */
-  function createWheelGeoBank(THREE, radius = 0.42, width = 0.285) {
-    const tireGeo = new THREE.CylinderGeometry(radius, radius, width, 20);
-    tireGeo.rotateZ(Math.PI / 2);
-
-    const shoulderGeo = new THREE.TorusGeometry(radius * 0.85, width * 0.14, 8, 20);
-    shoulderGeo.rotateY(Math.PI / 2);
-
-    const lugGeo = new THREE.BoxGeometry(width * 0.88, 0.024, 0.072);
-
-    const pocketGeo = new THREE.CylinderGeometry(radius * 0.65, radius * 0.65, width * 0.96, 18);
-    pocketGeo.rotateZ(Math.PI / 2);
-
-    const lipGeo = new THREE.TorusGeometry(radius * 0.62, 0.026, 6, 20);
-    lipGeo.rotateY(Math.PI / 2);
-
-    const spokeGeo = new THREE.BoxGeometry(width * 1.01, radius * 0.56, 0.038);
-
-    const capGeo = new THREE.CylinderGeometry(radius * 0.21, radius * 0.21, width * 1.03, 14);
-    capGeo.rotateZ(Math.PI / 2);
-
-    const hubDotGeo = new THREE.CylinderGeometry(radius * 0.11, radius * 0.11, width * 1.05, 10);
-    hubDotGeo.rotateZ(Math.PI / 2);
-
-    return { radius, width, tireGeo, shoulderGeo, lugGeo, pocketGeo, lipGeo, spokeGeo, capGeo, hubDotGeo };
-  }
-
-  function buildSaharaAlloyWheel(THREE, materials, bank) {
-    const { radius, width } = bank;
-    const wheel = new THREE.Group();
-
-    wheel.add(new THREE.Mesh(bank.tireGeo, materials.tireRubber));
-
-    const leftShoulder = new THREE.Mesh(bank.shoulderGeo, materials.tireRubber);
-    leftShoulder.position.x = -width * 0.36;
-    const rightShoulder = new THREE.Mesh(bank.shoulderGeo, materials.tireRubber);
-    rightShoulder.position.x = width * 0.36;
-    wheel.add(leftShoulder, rightShoulder);
-
-    for (let i = 0; i < 14; i++) {
-      const angle = (i * Math.PI * 2) / 14;
-      const lug = new THREE.Mesh(bank.lugGeo, materials.tireLug);
-      lug.position.set(0, Math.cos(angle) * (radius + 0.006), Math.sin(angle) * (radius + 0.006));
-      lug.rotation.x = -angle;
-      wheel.add(lug);
-    }
-
-    wheel.add(new THREE.Mesh(bank.pocketGeo, materials.alloyPocket));
-
-    [-width * 0.47, width * 0.47].forEach((lx) => {
-      const lip = new THREE.Mesh(bank.lipGeo, materials.diamondSilver);
-      lip.position.x = lx;
-      wheel.add(lip);
-    });
-
-    for (let s = 0; s < 5; s++) {
-      const baseAngle = (s * Math.PI * 2) / 5;
-      [-0.13, 0.13].forEach((offsetAngle) => {
-        const a = baseAngle + offsetAngle;
-        const spoke = new THREE.Mesh(bank.spokeGeo, materials.diamondSilver);
-        spoke.position.set(0, Math.cos(a) * (radius * 0.33), Math.sin(a) * (radius * 0.33));
-        spoke.rotation.x = -a;
-        wheel.add(spoke);
-      });
-    }
-
-    wheel.add(new THREE.Mesh(bank.capGeo, materials.satinPlatinum));
-    wheel.add(new THREE.Mesh(bank.hubDotGeo, materials.blackTrim));
-
-    return wheel;
-  }
-
-  /**
    * Soft radial fan texture for the 3D User Magnetic Compass Cone on the street plane.
+   * Supports both Federico (sky-blue) and Alice (rose-pink) across Night & Daylight themes.
    */
-  function createCompassConeTexture(isDaylight) {
+  function createCompassConeTexture(isDaylight, isPink) {
     const canvas = document.createElement('canvas');
     canvas.width = 128;
     canvas.height = 128;
@@ -165,12 +92,24 @@
     const cx = 64;
     const cy = 116;
     const radius = 108;
-    const halfAngle = (34 * Math.PI) / 180; // 68° total cone
+    const halfAngle = (34 * Math.PI) / 180;
     const startAngle = -Math.PI / 2 - halfAngle;
     const endAngle = -Math.PI / 2 + halfAngle;
 
     const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, radius);
-    if (isDaylight) {
+    if (isPink) {
+      if (isDaylight) {
+        grad.addColorStop(0, 'rgba(219, 39, 119, 0.60)');
+        grad.addColorStop(0.45, 'rgba(236, 72, 153, 0.30)');
+        grad.addColorStop(0.85, 'rgba(244, 114, 182, 0.09)');
+        grad.addColorStop(1, 'rgba(244, 114, 182, 0)');
+      } else {
+        grad.addColorStop(0, 'rgba(244, 114, 182, 0.66)');
+        grad.addColorStop(0.45, 'rgba(236, 72, 153, 0.32)');
+        grad.addColorStop(0.85, 'rgba(244, 114, 182, 0.10)');
+        grad.addColorStop(1, 'rgba(244, 114, 182, 0)');
+      }
+    } else if (isDaylight) {
       grad.addColorStop(0, 'rgba(2, 132, 199, 0.58)');
       grad.addColorStop(0.45, 'rgba(14, 165, 233, 0.28)');
       grad.addColorStop(0.85, 'rgba(14, 165, 233, 0.08)');
@@ -189,8 +128,13 @@
     ctx.closePath();
     ctx.fill();
 
-    // Subtle crisp leading arc edge
-    ctx.strokeStyle = isDaylight ? 'rgba(2, 132, 199, 0.36)' : 'rgba(56, 189, 248, 0.42)';
+    ctx.strokeStyle = isPink
+      ? isDaylight
+        ? 'rgba(219, 39, 119, 0.42)'
+        : 'rgba(244, 114, 182, 0.48)'
+      : isDaylight
+        ? 'rgba(2, 132, 199, 0.36)'
+        : 'rgba(56, 189, 248, 0.42)';
     ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.arc(cx, cy, radius * 0.86, startAngle + 0.06, endAngle - 0.06);
@@ -202,126 +146,330 @@
   }
 
   /**
-   * Builds the Live 3D User Navigator Beacon (faceted 3D chevron + soft shadow + live compass cone).
+   * Minimal, zero-dependency glTF 2.0 binary (.glb) parser for Sculta multi-part meshes.
+   * Preserves linear-sRGB PBR colors, smooth normals, indices, and node transforms.
    */
-  function buildUserBeaconMesh(THREE) {
+  const GLTF_COMPONENT_ARRAY = {
+    5120: Int8Array,
+    5121: Uint8Array,
+    5122: Int16Array,
+    5123: Uint16Array,
+    5125: Uint32Array,
+    5126: Float32Array,
+  };
+  const GLTF_TYPE_SIZE = {
+    SCALAR: 1,
+    VEC2: 2,
+    VEC3: 3,
+    VEC4: 4,
+    MAT4: 16,
+  };
+
+  function setLinearColor(THREE, colorObj, rgb) {
+    if (!rgb || rgb.length < 3) return colorObj;
+    if (THREE.LinearSRGBColorSpace) {
+      colorObj.setRGB(rgb[0], rgb[1], rgb[2], THREE.LinearSRGBColorSpace);
+    } else {
+      colorObj.setRGB(Math.pow(rgb[0], 1 / 2.2), Math.pow(rgb[1], 1 / 2.2), Math.pow(rgb[2], 1 / 2.2));
+    }
+    return colorObj;
+  }
+
+  function parseGlbBuffer(THREE, arrayBuffer) {
+    const dv = new DataView(arrayBuffer);
+    if (dv.byteLength < 20 || dv.getUint32(0, true) !== 0x46546c67) {
+      throw new Error('Invalid GLB header');
+    }
+
+    let offset = 12;
+    let gltf = null;
+    let binChunk = null;
+
+    while (offset + 8 <= dv.byteLength) {
+      const chunkLen = dv.getUint32(offset, true);
+      const chunkType = dv.getUint32(offset + 4, true);
+      const chunkStart = offset + 8;
+      if (chunkType === 0x4e4f534a) {
+        const jsonBytes = new Uint8Array(arrayBuffer, chunkStart, chunkLen);
+        gltf = JSON.parse(new TextDecoder('utf-8').decode(jsonBytes));
+      } else if (chunkType === 0x004e4942) {
+        binChunk = arrayBuffer.slice(chunkStart, chunkStart + chunkLen);
+      }
+      offset = chunkStart + chunkLen;
+    }
+
+    if (!gltf || !binChunk) {
+      throw new Error('Incomplete GLB chunks');
+    }
+
+    function readAccessorArray(accIdx) {
+      const acc = gltf.accessors[accIdx];
+      const bv = gltf.bufferViews[acc.bufferView];
+      const TypedArr = GLTF_COMPONENT_ARRAY[acc.componentType];
+      const itemSize = GLTF_TYPE_SIZE[acc.type] || 1;
+      const byteOffset = (bv.byteOffset || 0) + (acc.byteOffset || 0);
+      const count = acc.count * itemSize;
+      const byteStride = bv.byteStride || 0;
+      const elemBytes = TypedArr.BYTES_PER_ELEMENT;
+
+      if (!byteStride || byteStride === itemSize * elemBytes) {
+        return { array: new TypedArr(binChunk, byteOffset, count), itemSize };
+      }
+
+      const out = new TypedArr(count);
+      const srcView = new DataView(binChunk);
+      for (let i = 0; i < acc.count; i++) {
+        const base = byteOffset + i * byteStride;
+        for (let c = 0; c < itemSize; c++) {
+          const p = base + c * elemBytes;
+          out[i * itemSize + c] =
+            acc.componentType === 5126
+              ? srcView.getFloat32(p, true)
+              : acc.componentType === 5123
+                ? srcView.getUint16(p, true)
+                : srcView.getUint32(p, true);
+        }
+      }
+      return { array: out, itemSize };
+    }
+
+    const materials = (gltf.materials || []).map((m) => {
+      const pbr = m.pbrMetallicRoughness || {};
+      const base = pbr.baseColorFactor || [0.8, 0.8, 0.8, 1];
+      const metalness = typeof pbr.metallicFactor === 'number' ? pbr.metallicFactor : 0.1;
+      const roughness = typeof pbr.roughnessFactor === 'number' ? pbr.roughnessFactor : 0.45;
+      const mat = new THREE.MeshPhysicalMaterial({
+        name: m.name || '',
+        metalness,
+        roughness,
+        clearcoat: roughness < 0.36 ? 0.65 : 0.15,
+        clearcoatRoughness: Math.max(0.08, roughness * 0.6),
+      });
+      setLinearColor(THREE, mat.color, base);
+      if (base[3] !== undefined && base[3] < 0.999) {
+        mat.transparent = true;
+        mat.opacity = base[3];
+      }
+      if (Array.isArray(m.emissiveFactor)) {
+        setLinearColor(THREE, mat.emissive, m.emissiveFactor);
+        mat.emissiveIntensity = 1.0;
+      }
+      return mat;
+    });
+
+    const fallbackMat = new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 0.45 });
+    const parsedNodes = {};
+
+    (gltf.nodes || []).forEach((nodeDef, nodeIdx) => {
+      if (nodeDef.mesh === undefined) return;
+      const meshDef = gltf.meshes[nodeDef.mesh];
+      if (!meshDef || !meshDef.primitives || !meshDef.primitives.length) return;
+
+      const buildMeshFromPrim = (prim) => {
+        const geo = new THREE.BufferGeometry();
+        const attrs = prim.attributes || {};
+        if (attrs.POSITION !== undefined) {
+          const pos = readAccessorArray(attrs.POSITION);
+          geo.setAttribute('position', new THREE.BufferAttribute(pos.array, pos.itemSize));
+        }
+        if (attrs.NORMAL !== undefined) {
+          const norm = readAccessorArray(attrs.NORMAL);
+          geo.setAttribute('normal', new THREE.BufferAttribute(norm.array, norm.itemSize));
+        }
+        if (attrs.TEXCOORD_0 !== undefined) {
+          const uv = readAccessorArray(attrs.TEXCOORD_0);
+          geo.setAttribute('uv', new THREE.BufferAttribute(uv.array, uv.itemSize));
+        }
+        if (prim.indices !== undefined) {
+          const idx = readAccessorArray(prim.indices);
+          geo.setIndex(new THREE.BufferAttribute(idx.array, 1));
+        }
+        if (!geo.attributes.normal) {
+          geo.computeVertexNormals();
+        }
+        const mat = prim.material !== undefined && materials[prim.material] ? materials[prim.material] : fallbackMat;
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.frustumCulled = false;
+        return mesh;
+      };
+
+      let obj;
+      if (meshDef.primitives.length === 1) {
+        obj = buildMeshFromPrim(meshDef.primitives[0]);
+      } else {
+        obj = new THREE.Group();
+        meshDef.primitives.forEach((prim) => obj.add(buildMeshFromPrim(prim)));
+      }
+
+      const name = nodeDef.name || meshDef.name || `node_${nodeIdx}`;
+      obj.name = name;
+      if (Array.isArray(nodeDef.translation)) obj.position.fromArray(nodeDef.translation);
+      if (Array.isArray(nodeDef.rotation)) obj.quaternion.fromArray(nodeDef.rotation);
+      if (Array.isArray(nodeDef.scale)) obj.scale.fromArray(nodeDef.scale);
+      obj.frustumCulled = false;
+      parsedNodes[name] = obj;
+    });
+
+    return { nodes: parsedNodes, materials };
+  }
+
+  function loadGlbParsed(THREE, url) {
+    if (!glbPromiseCache.has(url)) {
+      const p = fetch(url, { credentials: 'same-origin' })
+        .then((res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+          return res.arrayBuffer();
+        })
+        .then((buf) => parseGlbBuffer(THREE, buf))
+        .catch((err) => {
+          glbPromiseCache.delete(url);
+          throw err;
+        });
+      glbPromiseCache.set(url, p);
+    }
+    return glbPromiseCache.get(url);
+  }
+
+  function cloneParsedNode(node, materialOverride) {
+    const clone = node.clone(true);
+    clone.traverse((child) => {
+      child.frustumCulled = false;
+      if (child.isMesh) {
+        child.material = materialOverride || child.material.clone();
+      }
+    });
+    return clone;
+  }
+
+  /**
+   * Builds the Live 3D User Character Beacon (Federico sky-blue vs Alice rose-pink)
+   * with ground contact shadow, luminous halo ring, and live magnetic compass cone.
+   */
+  function buildUserBeaconMesh(THREE, onAssetReady) {
     const root = new THREE.Group();
     const headingGroup = new THREE.Group();
     const hoverGroup = new THREE.Group();
 
-    // 1. Ground contact shadow (keeps the floating 3D arrow crisp even on #FFFFFF day streets)
+    // 1. Ground contact shadow
     const shadowTex = createRadialGlowTexture(
-      'rgba(6, 10, 18, 0.66)',
+      'rgba(6, 10, 18, 0.68)',
       'rgba(6, 10, 18, 0.28)',
       'rgba(0, 0, 0, 0)'
     );
-    const shadowMat = new THREE.MeshBasicMaterial({
-      map: shadowTex,
-      transparent: true,
-      depthWrite: false,
-    });
-    const shadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 2.7), shadowMat);
+    const shadowPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.55, 2.55),
+      new THREE.MeshBasicMaterial({
+        map: shadowTex,
+        transparent: true,
+        depthWrite: false,
+      })
+    );
     shadowPlane.rotation.x = -Math.PI / 2;
     shadowPlane.position.set(0, 0.018, 0);
     root.add(shadowPlane);
 
-    // 2. Ground luminous halo puck ring
-    const ringGeo = new THREE.RingGeometry(0.76, 0.98, 32);
+    // 2. Ground outer subtle aura ring
+    const ringGeo = new THREE.RingGeometry(0.68, 0.86, 40);
     ringGeo.rotateX(-Math.PI / 2);
     const ringMat = new THREE.MeshBasicMaterial({
       color: 0x38bdf8,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.65,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
     const ringMesh = new THREE.Mesh(ringGeo, ringMat);
-    ringMesh.position.set(0, 0.025, 0);
+    ringMesh.position.set(0, 0.022, 0);
     root.add(ringMesh);
 
-    // 3. Magnetic Compass Cone on ground plane (rotates with smartphone heading)
-    const coneTexNight = createCompassConeTexture(false);
-    const coneTexDay = createCompassConeTexture(true);
+    // 3. Magnetic Compass Cone on ground plane (Federico blue vs Alice pink)
+    const coneTextures = {
+      blueNight: createCompassConeTexture(false, false),
+      blueDay: createCompassConeTexture(true, false),
+      pinkNight: createCompassConeTexture(false, true),
+      pinkDay: createCompassConeTexture(true, true),
+    };
     const coneMat = new THREE.MeshBasicMaterial({
-      map: coneTexNight,
+      map: coneTextures.blueNight,
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
-    const conePlane = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 5.8), coneMat);
+    const conePlane = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 5.7), coneMat);
     conePlane.rotation.x = -Math.PI / 2;
-    conePlane.position.set(0, 0.032, -2.55);
+    conePlane.position.set(0, 0.028, -2.52);
     headingGroup.add(conePlane);
 
-    // 4. Faceted 3D Next-Gen Navigator Arrow/Chevron (nose points to -Z = North at 0°)
-    const outerShape = new THREE.Shape();
-    outerShape.moveTo(0, 1.18);      // Sharp forward nose
-    outerShape.lineTo(0.86, -0.88);  // Right swept wingtip
-    outerShape.lineTo(0, -0.42);     // Recessed tail notch
-    outerShape.lineTo(-0.86, -0.88); // Left swept wingtip
-    outerShape.closePath();
+    // 4. Lightweight instant placeholder puck shown only during the ~10ms first GLB read
+    const fallbackGroup = new THREE.Group();
+    const fbPuck = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.58, 0.62, 0.14, 32),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.3 })
+    );
+    fbPuck.position.y = 0.08;
+    const fbHead = new THREE.Mesh(
+      new THREE.SphereGeometry(0.28, 20, 16),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.28, metalness: 0.15 })
+    );
+    fbHead.position.y = 0.65;
+    fallbackGroup.add(fbPuck, fbHead);
+    hoverGroup.add(fallbackGroup);
 
-    const outerGeo = new THREE.ExtrudeGeometry(outerShape, {
-      depth: 0.24,
-      bevelEnabled: true,
-      bevelSegments: 2,
-      steps: 1,
-      bevelSize: 0.06,
-      bevelThickness: 0.06,
-    });
-    outerGeo.rotateX(-Math.PI / 2); // +Y shape -> -Z forward!
+    // 5. Sculta 3D Character Groups: Federico (./user-fede.glb) & Alice (./user-alice.glb)
+    const fedeGroup = new THREE.Group();
+    const aliceGroup = new THREE.Group();
+    fedeGroup.scale.setScalar(0.86);
+    aliceGroup.scale.setScalar(0.86);
+    fedeGroup.visible = true;
+    aliceGroup.visible = false;
+    hoverGroup.add(fedeGroup, aliceGroup);
 
-    const titaniumMat = new THREE.MeshPhysicalMaterial({
-      color: 0xf8fafc,
-      emissive: 0x1e293b,
-      emissiveIntensity: 0.22,
-      metalness: 0.32,
-      roughness: 0.18,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.08,
-    });
-    const outerChevron = new THREE.Mesh(outerGeo, titaniumMat);
-    outerChevron.position.set(0, 0.36, 0);
-    hoverGroup.add(outerChevron);
+    let fedeLoaded = false;
+    let aliceLoaded = false;
+    let currentIsAlice = false;
 
-    // Inner luminous electric-cyan 3D prism core
-    const innerShape = new THREE.Shape();
-    innerShape.moveTo(0, 0.92);
-    innerShape.lineTo(0.60, -0.64);
-    innerShape.lineTo(0, -0.26);
-    innerShape.lineTo(-0.60, -0.64);
-    innerShape.closePath();
+    const syncFallbackVisibility = () => {
+      const activeReady = currentIsAlice ? aliceLoaded : fedeLoaded;
+      fallbackGroup.visible = !activeReady;
+    };
 
-    const innerGeo = new THREE.ExtrudeGeometry(innerShape, {
-      depth: 0.28,
-      bevelEnabled: true,
-      bevelSegments: 2,
-      steps: 1,
-      bevelSize: 0.045,
-      bevelThickness: 0.055,
-    });
-    innerGeo.rotateX(-Math.PI / 2);
+    const populateCharacterGroup = (targetGroup, parsed) => {
+      Object.keys(parsed.nodes).forEach((name) => {
+        const clone = cloneParsedNode(parsed.nodes[name]);
+        clone.traverse((m) => {
+          if (m.isMesh && m.material) {
+            if (name.includes('halo')) {
+              m.material.emissiveIntensity = 1.25;
+            } else if (name.includes('eyes')) {
+              m.material.clearcoat = 1.0;
+              m.material.clearcoatRoughness = 0.04;
+            } else if (name.includes('hair') || name.includes('headband')) {
+              m.material.clearcoat = 0.35;
+              m.material.clearcoatRoughness = 0.28;
+            }
+          }
+        });
+        targetGroup.add(clone);
+      });
+    };
 
-    const cyanCoreMat = new THREE.MeshPhysicalMaterial({
-      color: 0x00b8ff,
-      emissive: 0x0284c7,
-      emissiveIntensity: 0.65,
-      metalness: 0.22,
-      roughness: 0.14,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.06,
-    });
-    const innerChevron = new THREE.Mesh(innerGeo, cyanCoreMat);
-    innerChevron.position.set(0, 0.41, 0.02);
-    hoverGroup.add(innerChevron);
+    loadGlbParsed(THREE, './user-fede.glb')
+      .then((parsed) => {
+        populateCharacterGroup(fedeGroup, parsed);
+        fedeLoaded = true;
+        syncFallbackVisibility();
+        if (typeof onAssetReady === 'function') onAssetReady();
+      })
+      .catch(() => {});
 
-    // Sculpted dorsal spine ridge for crisp 3D facet contrast
-    const spineGeo = new THREE.ConeGeometry(0.24, 1.32, 4);
-    spineGeo.rotateX(-Math.PI / 2);
-    spineGeo.scale(0.68, 0.42, 1.0);
-    const spineMesh = new THREE.Mesh(spineGeo, titaniumMat);
-    spineMesh.position.set(0, 0.72, -0.1);
-    hoverGroup.add(spineMesh);
+    loadGlbParsed(THREE, './user-alice.glb')
+      .then((parsed) => {
+        populateCharacterGroup(aliceGroup, parsed);
+        aliceLoaded = true;
+        syncFallbackVisibility();
+        if (typeof onAssetReady === 'function') onAssetReady();
+      })
+      .catch(() => {});
 
     headingGroup.add(hoverGroup);
     root.add(headingGroup);
@@ -335,137 +483,94 @@
       headingGroup,
       hoverGroup,
       coneMat,
-      coneTexNight,
-      coneTexDay,
+      coneTextures,
       ringMat,
-      cyanCoreMat,
+      fedeGroup,
+      aliceGroup,
+      setProfile(isAlice) {
+        currentIsAlice = Boolean(isAlice);
+        fedeGroup.visible = !currentIsAlice;
+        aliceGroup.visible = currentIsAlice;
+        fbHead.material.color.setHex(currentIsAlice ? 0xf472b6 : 0x38bdf8);
+        syncFallbackVisibility();
+      },
     };
   }
-  /**
-   * Builds a beveled box via ExtrudeGeometry for crisp automotive chamfered panels.
-   */
-  function createBeveledPanel(THREE, w, h, d, bevel = 0.035) {
-    const iw = Math.max(0.05, w - bevel * 2);
-    const ih = Math.max(0.05, h - bevel * 2);
-    const shape = new THREE.Shape();
-    const hw = iw / 2;
-    const hh = ih / 2;
-    shape.moveTo(-hw, -hh);
-    shape.lineTo(hw, -hh);
-    shape.lineTo(hw, hh);
-    shape.lineTo(-hw, hh);
-    shape.closePath();
-
-    const geo = new THREE.ExtrudeGeometry(shape, {
-      depth: Math.max(0.04, d - bevel * 2),
-      bevelEnabled: true,
-      bevelSegments: 2,
-      steps: 1,
-      bevelSize: bevel,
-      bevelThickness: bevel,
-    });
-    geo.center();
-    return geo;
-  }
 
   /**
-   * Constructs the complete 3D Jeep Wrangler Sahara Unlimited (JL) hierarchy.
+   * Constructs the 3D European Jeep Wrangler Sahara Unlimited (JLU) hierarchy from ./wrangler-sahara.glb
+   * with ground contact shadow, night-only headlight asphalt beams, suspension rig, and amber hazard flashers.
    */
-  function buildJeepWranglerMesh(THREE) {
-    const root = new THREE.Group(); // Sits on ground y = 0, yaw-aligned to street
-    const liftGroup = new THREE.Group(); // Elevates wheels + body during Refine Lift & Drop
-    const sprungBody = new THREE.Group(); // Animates suspension bounce / pitch / roll
+  function buildJeepWranglerMesh(THREE, onAssetReady) {
+    const root = new THREE.Group();
+    const liftGroup = new THREE.Group();
+    const sprungBody = new THREE.Group();
 
     const materials = {
       punknPaint: new THREE.MeshPhysicalMaterial({
         color: 0xf45300,
         emissive: 0x260900,
-        emissiveIntensity: 0.28,
-        metalness: 0.3,
-        roughness: 0.24,
+        emissiveIntensity: 0.24,
+        metalness: 0.30,
+        roughness: 0.22,
         clearcoat: 1.0,
-        clearcoatRoughness: 0.12,
+        clearcoatRoughness: 0.10,
       }),
       satinPlatinum: new THREE.MeshPhysicalMaterial({
         color: 0xdbe3ee,
         emissive: 0x18202a,
-        emissiveIntensity: 0.18,
-        metalness: 0.76,
-        roughness: 0.24,
-        clearcoat: 0.6,
-      }),
-      diamondSilver: new THREE.MeshPhysicalMaterial({
-        color: 0xe5ecf5,
-        emissive: 0x18202a,
         emissiveIntensity: 0.16,
-        metalness: 0.82,
-        roughness: 0.2,
-        clearcoat: 0.75,
+        metalness: 0.84,
+        roughness: 0.19,
+        clearcoat: 0.72,
       }),
-      alloyPocket: new THREE.MeshStandardMaterial({
-        color: 0x1d2330,
-        roughness: 0.46,
-        metalness: 0.58,
-      }),
-      // Sculpted matte anthracite seam & gasket material for Body-Color Sahara Freedom Hardtop
-      hardtopSeam: new THREE.MeshStandardMaterial({
-        color: 0x11141b,
-        roughness: 0.72,
-        metalness: 0.08,
-      }),
-      blackTrim: new THREE.MeshStandardMaterial({
-        color: 0x0d1015,
-        roughness: 0.7,
-        metalness: 0.12,
-      }),
-      saharaBumper: new THREE.MeshStandardMaterial({
-        color: 0x131720,
-        roughness: 0.58,
-        metalness: 0.22,
+      saharaBumper: new THREE.MeshPhysicalMaterial({
+        color: 0x151a24,
+        roughness: 0.50,
+        metalness: 0.24,
+        clearcoat: 0.22,
       }),
       smokedGlass: new THREE.MeshPhysicalMaterial({
-        color: 0x0b1526,
-        emissive: 0x060d18,
-        emissiveIntensity: 0.24,
-        metalness: 0.12,
-        roughness: 0.09,
+        color: 0x091322,
+        emissive: 0x050c17,
+        emissiveIntensity: 0.26,
+        metalness: 0.18,
+        roughness: 0.07,
         clearcoat: 1.0,
-        transparent: true,
-        opacity: 0.9,
+        clearcoatRoughness: 0.05,
       }),
       tireRubber: new THREE.MeshStandardMaterial({
-        color: 0x13161c,
-        roughness: 0.88,
-        metalness: 0.04,
+        color: 0x12151c,
+        roughness: 0.85,
+        metalness: 0.06,
       }),
-      tireLug: new THREE.MeshStandardMaterial({
-        color: 0x0c0e13,
-        roughness: 0.92,
-        metalness: 0.03,
+      headlightLens: new THREE.MeshStandardMaterial({
+        color: 0xfef9ee,
+        emissive: 0xfff5dc,
+        emissiveIntensity: 1.1,
+        roughness: 0.12,
+        metalness: 0.1,
       }),
-      headlightLens: new THREE.MeshBasicMaterial({
-        color: 0xfff9eb,
-      }),
-      fogLightLens: new THREE.MeshBasicMaterial({
-        color: 0xfff3d6,
-      }),
-      taillightRed: new THREE.MeshBasicMaterial({
-        color: 0xff2a1a,
+      taillightRed: new THREE.MeshStandardMaterial({
+        color: 0xe11d24,
+        emissive: 0xff2214,
+        emissiveIntensity: 0.95,
+        roughness: 0.16,
+        metalness: 0.12,
       }),
       hazardAmber: new THREE.MeshBasicMaterial({
-        color: 0xff9e00,
+        color: 0xffa200,
       }),
       hazardDim: new THREE.MeshStandardMaterial({
-        color: 0x6b3400,
-        emissive: 0xff7b00,
-        emissiveIntensity: 0.34,
-        roughness: 0.28,
+        color: 0xff8500,
+        emissive: 0xff6a00,
+        emissiveIntensity: 0.45,
+        roughness: 0.22,
+        metalness: 0.15,
       }),
     };
 
-    // -----------------------------------------------------------------------
-    // 1. Crisp Ground Contact Shadow + Night-Only Soft Asphalt Headlight Glow
-    // -----------------------------------------------------------------------
+    // 1. Crisp Ground Contact Shadow + Night-Only Soft Asphalt Headlight & Taillight Pools
     const underShadowTex = createRadialGlowTexture(
       'rgba(6, 8, 13, 0.84)',
       'rgba(6, 8, 13, 0.48)',
@@ -477,7 +582,7 @@
       opacity: 0.95,
       depthWrite: false,
     });
-    const underPlane = new THREE.Mesh(new THREE.PlaneGeometry(3.15, 5.9), underPlaneMat);
+    const underPlane = new THREE.Mesh(new THREE.PlaneGeometry(3.05, 5.75), underPlaneMat);
     underPlane.rotation.x = -Math.PI / 2;
     underPlane.position.set(0, 0.02, 0.02);
     root.add(underPlane);
@@ -492,12 +597,11 @@
       side: THREE.DoubleSide,
     });
 
-    // Soft ground-only headlight & taillight pools (NO vertical paper-cutout airBeam; hidden in Daylight!)
     const headlightGroup = new THREE.Group();
-    [-0.56, 0.56].forEach((xOff) => {
-      const groundBeam = new THREE.Mesh(new THREE.PlaneGeometry(2.35, 5.6), beamMat);
+    [-0.54, 0.54].forEach((xOff) => {
+      const groundBeam = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 5.5), beamMat);
       groundBeam.rotation.x = -Math.PI / 2;
-      groundBeam.position.set(xOff * 1.12, 0.032, -5.05);
+      groundBeam.position.set(xOff * 1.1, 0.032, -4.95);
       groundBeam.rotation.z = xOff < 0 ? 0.05 : -0.05;
       headlightGroup.add(groundBeam);
     });
@@ -508,7 +612,7 @@
       'rgba(0, 0, 0, 0)'
     );
     const tailPool = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.2, 1.35),
+      new THREE.PlaneGeometry(2.15, 1.3),
       new THREE.MeshBasicMaterial({
         map: tailGlowTex,
         transparent: true,
@@ -517,389 +621,60 @@
       })
     );
     tailPool.rotation.x = -Math.PI / 2;
-    tailPool.position.set(0, 0.028, 2.75);
+    tailPool.position.set(0, 0.028, 2.68);
     headlightGroup.add(tailPool);
-
     root.add(headlightGroup);
 
-    // -----------------------------------------------------------------------
-    // 2. Four 18" Bi-Color Sahara Alloy Wheels + Axles + Wide Sahara Side Steps
-    // -----------------------------------------------------------------------
-    const wheelBank = createWheelGeoBank(THREE, 0.42, 0.285);
-    const wheelPositions = [
-      [-0.91, 0.42, -1.48], // Front Left
-      [0.91, 0.42, -1.48],  // Front Right
-      [-0.91, 0.42, 1.46],  // Rear Left
-      [0.91, 0.42, 1.46],   // Rear Right
-    ];
-    wheelPositions.forEach(([wx, wy, wz]) => {
-      const w = buildSaharaAlloyWheel(THREE, materials, wheelBank);
-      w.position.set(wx, wy, wz);
-      liftGroup.add(w);
-    });
-
-    const axleGeo = new THREE.CylinderGeometry(0.052, 0.052, 1.7, 8);
-    axleGeo.rotateZ(Math.PI / 2);
-    [-1.48, 1.46].forEach((az) => {
-      const axle = new THREE.Mesh(axleGeo, materials.blackTrim);
-      axle.position.set(0, 0.41, az);
-      liftGroup.add(axle);
-    });
-
-    const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.22, 4.16), materials.blackTrim);
-    chassis.position.set(0, 0.52, 0);
-    sprungBody.add(chassis);
-
-    // Signature Jeep Wrangler Sahara Wide Flat Black Side Steps (shared geometries)
-    const stepPlatformGeo = createBeveledPanel(THREE, 0.24, 0.065, 2.04, 0.018);
-    const treadPadGeo = new THREE.BoxGeometry(0.17, 0.018, 1.86);
-    [-0.91, 0.91].forEach((sx) => {
-      const stepPlatform = new THREE.Mesh(stepPlatformGeo, materials.saharaBumper);
-      stepPlatform.position.set(sx, 0.475, -0.01);
-      sprungBody.add(stepPlatform);
-
-      const treadPad = new THREE.Mesh(treadPadGeo, materials.blackTrim);
-      treadPad.position.set(sx * 1.01, 0.512, -0.01);
-      sprungBody.add(treadPad);
-    });
-
-    // -----------------------------------------------------------------------
-    // 3. Punk'n Metallic Orange Sahara Body, Smooth Sculpted Hood & 7-Slot Platinum Grille
-    // -----------------------------------------------------------------------
-    const tubMesh = new THREE.Mesh(
-      createBeveledPanel(THREE, 1.66, 0.64, 2.96, 0.045),
+    // 2. Minimal instant silhouette shown only during the ~10ms initial GLB read
+    const fallbackShell = new THREE.Mesh(
+      new THREE.BoxGeometry(1.74, 1.12, 4.35),
       materials.punknPaint
     );
-    tubMesh.position.set(0, 0.92, 0.68);
-    sprungBody.add(tubMesh);
+    fallbackShell.position.set(0, 0.96, 0.02);
+    sprungBody.add(fallbackShell);
 
-    // Smooth sculpted Sahara hood (clean body-color dome, zero black Rubicon vents!)
-    const hoodMesh = new THREE.Mesh(
-      createBeveledPanel(THREE, 1.54, 0.54, 1.46, 0.05),
-      materials.punknPaint
-    );
-    hoodMesh.position.set(0, 0.93, -1.48);
-    sprungBody.add(hoodMesh);
-
-    const saharaHoodCrown = new THREE.Mesh(
-      createBeveledPanel(THREE, 0.92, 0.065, 1.14, 0.025),
-      materials.punknPaint
-    );
-    saharaHoodCrown.position.set(0, 1.2, -1.42);
-    sprungBody.add(saharaHoodCrown);
-
-    // Subtle silver "SAHARA" fender badge plate behind front wheel arch
-    [-0.838, 0.838].forEach((bx) => {
-      const saharaBadge = new THREE.Mesh(
-        new THREE.BoxGeometry(0.018, 0.042, 0.22),
-        materials.satinPlatinum
-      );
-      saharaBadge.position.set(bx, 1.02, -0.78);
-      sprungBody.add(saharaBadge);
-    });
-
-    // Iconic Vertical 7-Slot Front Grille Fascia in Punk'n Orange
-    const grilleFascia = new THREE.Mesh(
-      createBeveledPanel(THREE, 1.48, 0.54, 0.12, 0.025),
-      materials.punknPaint
-    );
-    grilleFascia.position.set(0, 0.93, -2.18);
-    sprungBody.add(grilleFascia);
-
-    // Sculpted Punk'n Metallic Orange surrounds around each of the 7 vertical dark grille slots
-    // (subtle shadow seam + raised orange bezel + recessed dark intake mesh so every orange surround reads crisply)
-    const slotSeamMat = new THREE.MeshStandardMaterial({
-      color: 0x6b2000,
-      roughness: 0.65,
-      metalness: 0.15,
-    });
-    const slotBevelMat = new THREE.MeshPhysicalMaterial({
-      color: 0xff6208,
-      emissive: 0x3d1200,
-      emissiveIntensity: 0.34,
-      metalness: 0.38,
-      roughness: 0.2,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.08,
-    });
-    const slotSeamGeo = new THREE.BoxGeometry(0.092, 0.382, 0.028);
-    const slotSurroundGeo = new THREE.BoxGeometry(0.082, 0.368, 0.038);
-    const slotInnerGeo = new THREE.BoxGeometry(0.05, 0.332, 0.05);
-    for (let i = 0; i < 7; i++) {
-      const sx = (i - 3) * 0.106;
-      const seam = new THREE.Mesh(slotSeamGeo, slotSeamMat);
-      seam.position.set(sx, 0.93, -2.224);
-      const surround = new THREE.Mesh(slotSurroundGeo, slotBevelMat);
-      surround.position.set(sx, 0.93, -2.231);
-      const slot = new THREE.Mesh(slotInnerGeo, materials.blackTrim);
-      slot.position.set(sx, 0.93, -2.24);
-      sprungBody.add(seam, surround, slot);
-    }
-
-    // 2 Iconic Round Halo LED Headlights with Satin Platinum Sahara Bezels!
-    const hlPlatinumRingGeo = new THREE.CylinderGeometry(0.168, 0.168, 0.056, 24);
-    hlPlatinumRingGeo.rotateX(Math.PI / 2);
-    const hlInnerDarkGeo = new THREE.CylinderGeometry(0.138, 0.138, 0.064, 24);
-    hlInnerDarkGeo.rotateX(Math.PI / 2);
-    const hlCoreGeo = new THREE.CylinderGeometry(0.122, 0.122, 0.072, 24);
-    hlCoreGeo.rotateX(Math.PI / 2);
-
-    [-0.54, 0.54].forEach((hx) => {
-      const platRing = new THREE.Mesh(hlPlatinumRingGeo, materials.satinPlatinum);
-      platRing.position.set(hx, 0.96, -2.222);
-      const innerBezel = new THREE.Mesh(hlInnerDarkGeo, materials.blackTrim);
-      innerBezel.position.set(hx, 0.96, -2.228);
-      const lens = new THREE.Mesh(hlCoreGeo, materials.headlightLens);
-      lens.position.set(hx, 0.96, -2.236);
-      sprungBody.add(platRing, innerBezel, lens);
-    });
-
-    // Door handles & trail mirrors
-    [-0.84, 0.84].forEach((dx) => {
-      [-0.22, 0.72].forEach((dz) => {
-        const handle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.045, 0.16), materials.blackTrim);
-        handle.position.set(dx, 1.08, dz);
-        sprungBody.add(handle);
-      });
-    });
-
-    [-0.95, 0.95].forEach((mx) => {
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.04), materials.blackTrim);
-      arm.position.set(mx * 0.88, 1.28, -0.68);
-      const mirrorHead = new THREE.Mesh(
-        createBeveledPanel(THREE, 0.08, 0.19, 0.15, 0.015),
-        materials.blackTrim
-      );
-      mirrorHead.position.set(mx, 1.33, -0.68);
-      sprungBody.add(arm, mirrorHead);
-    });
-
-    // -----------------------------------------------------------------------
-    // 4. Raked Punk'n Windshield Frame + Freedom Hardtop + Smoked Glass
-    // -----------------------------------------------------------------------
-    const windshieldGroup = new THREE.Group();
-    windshieldGroup.position.set(0, 1.24, -0.72);
-    windshieldGroup.rotation.x = 0.34;
-
-    const wsFrame = new THREE.Mesh(
-      createBeveledPanel(THREE, 1.58, 0.62, 0.09, 0.02),
-      materials.punknPaint
-    );
-    wsFrame.position.set(0, 0.28, 0);
-    const wsGlass = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.49, 0.098), materials.smokedGlass);
-    wsGlass.position.set(0, 0.28, 0);
-    windshieldGroup.add(wsFrame, wsGlass);
-    sprungBody.add(windshieldGroup);
-
-    // Body-Color Punk'n Metallic Orange 3-Piece Sahara Freedom Hardtop
-    const hardtop = new THREE.Mesh(
-      createBeveledPanel(THREE, 1.62, 0.64, 2.74, 0.045),
-      materials.punknPaint
-    );
-    hardtop.position.set(0, 1.54, 0.76);
-    sprungBody.add(hardtop);
-
-    // Matte anthracite rain gutters (drip rails) framing the left & right edges of the orange roof
-    [-0.795, 0.795].forEach((gx) => {
-      const gutter = new THREE.Mesh(
-        new THREE.BoxGeometry(0.036, 0.026, 2.66),
-        materials.hardtopSeam
-      );
-      gutter.position.set(gx, 1.856, 0.76);
-      sprungBody.add(gutter);
-    });
-
-    // Freedom Top Panel Seams (front windshield header seal + B-pillar cross channel + T-split center seam)
-    const headerSeal = new THREE.Mesh(
-      new THREE.BoxGeometry(1.54, 0.02, 0.032),
-      materials.hardtopSeam
-    );
-    headerSeal.position.set(0, 1.862, -0.58);
-
-    const freedomCrossSeam = new THREE.Mesh(
-      new THREE.BoxGeometry(1.56, 0.022, 0.03),
-      materials.hardtopSeam
-    );
-    freedomCrossSeam.position.set(0, 1.864, 0.34);
-
-    const freedomCenterSeam = new THREE.Mesh(
-      new THREE.BoxGeometry(0.03, 0.024, 0.92),
-      materials.hardtopSeam
-    );
-    freedomCenterSeam.position.set(0, 1.865, -0.12);
-    sprungBody.add(headerSeal, freedomCrossSeam, freedomCenterSeam);
-
-    // Body-color sculpted longitudinal roof ribs over the rear cabin shell (behind Freedom Panels)
-    [-0.46, -0.16, 0.16, 0.46].forEach((rx) => {
-      const rib = new THREE.Mesh(
-        createBeveledPanel(THREE, 0.068, 0.024, 1.58, 0.008),
-        materials.punknPaint
-      );
-      rib.position.set(rx, 1.868, 1.22);
-      sprungBody.add(rib);
-    });
-
-    // Deep smoked side windows with crisp dark rubber weatherstrip bezels against the orange pillars
-    [-0.816, 0.816].forEach((sx) => {
-      const sign = sx < 0 ? -1 : 1;
-      [
-        { z: -0.12, len: 0.76 },
-        { z: 0.76, len: 0.72 },
-        { z: 1.58, len: 0.68 },
-      ].forEach(({ z, len }) => {
-        const bezel = new THREE.Mesh(
-          new THREE.BoxGeometry(0.018, 0.47, len + 0.05),
-          materials.hardtopSeam
-        );
-        bezel.position.set(sx, 1.53, z);
-        const glass = new THREE.Mesh(
-          new THREE.BoxGeometry(0.022, 0.42, len),
-          materials.smokedGlass
-        );
-        glass.position.set(sx + sign * 0.004, 1.53, z);
-        sprungBody.add(bezel, glass);
-      });
-    });
-
-    // Rear smoked liftgate window + matte black rubber surround + twin external upper hinges
-    const rearGlassBezel = new THREE.Mesh(
-      new THREE.BoxGeometry(1.43, 0.48, 0.026),
-      materials.hardtopSeam
-    );
-    rearGlassBezel.position.set(0, 1.54, 2.126);
-    const rearGlass = new THREE.Mesh(
-      new THREE.BoxGeometry(1.36, 0.42, 0.032),
-      materials.smokedGlass
-    );
-    rearGlass.position.set(0, 1.54, 2.134);
-    sprungBody.add(rearGlassBezel, rearGlass);
-
-    [-0.46, 0.46].forEach((hx) => {
-      const hinge = new THREE.Mesh(
-        new THREE.BoxGeometry(0.055, 0.115, 0.042),
-        materials.blackTrim
-      );
-      hinge.position.set(hx, 1.77, 2.142);
-      sprungBody.add(hinge);
-    });
-
-    // -----------------------------------------------------------------------
-    // 5. SAHARA #1 SIGNATURE: Body-Color Punk'n Orange Painted Fender Flares!
-    // -----------------------------------------------------------------------
     const hazardMeshes = [];
-    const flareSpecs = [
-      { x: -0.9, z: -1.48, len: 1.0, isFront: true },
-      { x: 0.9, z: -1.48, len: 1.0, isFront: true },
-      { x: -0.9, z: 1.46, len: 0.98, isFront: false },
-      { x: 0.9, z: 1.46, len: 0.98, isFront: false },
-    ];
-    flareSpecs.forEach(({ x, z, len, isFront }) => {
-      // Painted Punk'n Metallic Orange upper fender flare!
-      const paintedFlare = new THREE.Mesh(
-        createBeveledPanel(THREE, 0.26, 0.135, len, 0.026),
-        materials.punknPaint
-      );
-      paintedFlare.position.set(x, 0.955, z);
-      sprungBody.add(paintedFlare);
 
-      // Thin black lower wheel-arch liner lip for crisp architectural separation over the tire
-      const archLip = new THREE.Mesh(
-        new THREE.BoxGeometry(0.245, 0.028, len * 0.96),
-        materials.blackTrim
-      );
-      archLip.position.set(x, 0.878, z);
-      sprungBody.add(archLip);
+    // 3. Load Sculta fused & smoothed ./wrangler-sahara.glb
+    loadGlbParsed(THREE, './wrangler-sahara.glb')
+      .then((parsed) => {
+        if (fallbackShell.parent) fallbackShell.parent.remove(fallbackShell);
+        const nodeMatMap = {
+          body_orange: materials.punknPaint,
+          bumpers_trim: materials.saharaBumper,
+          cabin_glass: materials.smokedGlass,
+          silver_accents: materials.satinPlatinum,
+          tires_rubber: materials.tireRubber,
+          headlights: materials.headlightLens,
+          taillights: materials.taillightRed,
+          blinkers: materials.hazardDim,
+        };
 
-      // Sahara LED DRL / Amber Turn-Signal strip integrated on the leading edge of fender flare
-      const blinker = new THREE.Mesh(
-        new THREE.BoxGeometry(0.19, 0.048, 0.085),
-        materials.hazardDim
-      );
-      blinker.position.set(x * 1.02, 0.935, isFront ? z - len * 0.48 : z + len * 0.48);
-      sprungBody.add(blinker);
-      hazardMeshes.push(blinker);
-    });
+        Object.keys(parsed.nodes).forEach((name) => {
+          const overrideMat = nodeMatMap[name] || null;
+          const meshObj = cloneParsedNode(parsed.nodes[name], overrideMat);
+          if (name === 'tires_rubber') {
+            liftGroup.add(meshObj);
+          } else {
+            sprungBody.add(meshObj);
+          }
+          if (name === 'blinkers') {
+            meshObj.traverse((m) => {
+              if (m.isMesh) hazardMeshes.push(m);
+            });
+          }
+        });
 
-    // -----------------------------------------------------------------------
-    // 6. Sahara Bumper with Satin Silver Insert, Black Tow Hooks & 5th Sahara Spare
-    // -----------------------------------------------------------------------
-    const frontBumper = new THREE.Mesh(
-      createBeveledPanel(THREE, 1.9, 0.23, 0.28, 0.03),
-      materials.saharaBumper
-    );
-    frontBumper.position.set(0, 0.56, -2.33);
-    sprungBody.add(frontBumper);
-
-    // Sahara Signature Satin Platinum / Silver front bumper center valance + fog light bezels!
-    const silverValance = new THREE.Mesh(
-      createBeveledPanel(THREE, 1.04, 0.13, 0.06, 0.015),
-      materials.satinPlatinum
-    );
-    silverValance.position.set(0, 0.55, -2.455);
-    sprungBody.add(silverValance);
-
-    const fogBezelGeo = new THREE.CylinderGeometry(0.058, 0.058, 0.04, 16);
-    fogBezelGeo.rotateX(Math.PI / 2);
-    const fogLensGeo = new THREE.CylinderGeometry(0.042, 0.042, 0.048, 16);
-    fogLensGeo.rotateX(Math.PI / 2);
-    [-0.72, 0.72].forEach((fx) => {
-      const fBezel = new THREE.Mesh(fogBezelGeo, materials.satinPlatinum);
-      fBezel.position.set(fx, 0.56, -2.458);
-      const fLens = new THREE.Mesh(fogLensGeo, materials.fogLightLens);
-      fLens.position.set(fx, 0.56, -2.462);
-      sprungBody.add(fBezel, fLens);
-    });
-
-    // BLACK Tow Hooks (Sahara authentic — never red!)
-    [-0.42, 0.42].forEach((hx) => {
-      const hook = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.105, 0.14), materials.blackTrim);
-      hook.position.set(hx, 0.635, -2.475);
-      sprungBody.add(hook);
-    });
-
-    // Rear Sahara bumper + satin silver lower accent + black rear tow hook
-    const rearBumper = new THREE.Mesh(
-      createBeveledPanel(THREE, 1.88, 0.23, 0.26, 0.03),
-      materials.saharaBumper
-    );
-    rearBumper.position.set(0, 0.56, 2.24);
-    sprungBody.add(rearBumper);
-
-    const rearSilverAccent = new THREE.Mesh(
-      createBeveledPanel(THREE, 0.96, 0.075, 0.04, 0.01),
-      materials.satinPlatinum
-    );
-    rearSilverAccent.position.set(0, 0.52, 2.365);
-    sprungBody.add(rearSilverAccent);
-
-    const rearHook = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.1, 0.13), materials.blackTrim);
-    rearHook.position.set(-0.52, 0.54, 2.38);
-    sprungBody.add(rearHook);
-
-    // Square Wrangler LED Taillights
-    [-0.78, 0.78].forEach((tx) => {
-      const tlHousing = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 0.11), materials.blackTrim);
-      tlHousing.position.set(tx, 1.04, 2.17);
-      const tlLens = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.19, 0.12), materials.taillightRed);
-      tlLens.position.set(tx, 1.04, 2.175);
-      sprungBody.add(tlHousing, tlLens);
-    });
-
-    // 5th Matching Sahara Bi-Color Diamond-Cut Alloy Spare Wheel on the tailgate (reuses wheelBank!)
-    const spareWheel = buildSaharaAlloyWheel(THREE, materials, wheelBank);
-    spareWheel.scale.setScalar(0.972);
-    spareWheel.rotation.y = Math.PI / 2;
-    spareWheel.position.set(0, 1.08, 2.32);
-    sprungBody.add(spareWheel);
+        if (typeof onAssetReady === 'function') onAssetReady();
+      })
+      .catch(() => {});
 
     liftGroup.add(sprungBody);
     root.add(liftGroup);
 
-    // Prevent Three.js r160 frustum culler from discarding custom-projection MapLibre meshes
     root.traverse((obj) => {
       obj.frustumCulled = false;
     });
-    beamMat.side = THREE.DoubleSide;
 
     return {
       root,
@@ -936,6 +711,7 @@
       visible: true,
       paused: false,
       isDaylight: false,
+    isAliceProfile: false,
       lifted: false,
       liftProgress: 0,
       lastFrameMs: 0,
@@ -960,6 +736,12 @@
       userBeacon: null,
     };
 
+    const requestRepaint = () => {
+    if (state.map && !state.paused) {
+      state.map.triggerRepaint();
+    }
+    };
+
     const customLayer = {
       id: 'jeep-3d-wrangler',
       type: 'custom',
@@ -973,9 +755,8 @@
         if (!state.scene || !state.jeep) {
           state.camera = new THREE.Camera();
           state.scene = new THREE.Scene();
-          state.jeep = buildJeepWranglerMesh(THREE);
+        state.jeep = buildJeepWranglerMesh(THREE, requestRepaint);
 
-          // Neutral slate-blue ground hemisphere (0x1e2430) so black Sahara hardtop NEVER turns brown!
           const hemiLight = new THREE.HemisphereLight(0xf1f5f9, 0x1e2430, 2.05);
           hemiLight.position.set(0, 25, 0);
           state.scene.add(hemiLight);
@@ -1001,15 +782,20 @@
         if (!state.userScene || !state.userBeacon) {
           state.userCamera = new THREE.Camera();
           state.userScene = new THREE.Scene();
-          state.userBeacon = buildUserBeaconMesh(THREE);
+        state.userBeacon = buildUserBeaconMesh(THREE, requestRepaint);
+        state.userBeacon.setProfile(state.isAliceProfile);
 
-          const uHemi = new THREE.HemisphereLight(0xf8fafc, 0x1e293b, 2.2);
+        const uHemi = new THREE.HemisphereLight(0xf8fafc, 0x1e293b, 2.25);
           uHemi.position.set(0, 20, 0);
           state.userScene.add(uHemi);
 
-          const uDir = new THREE.DirectionalLight(0xffffff, 2.9);
+        const uDir = new THREE.DirectionalLight(0xffffff, 2.95);
           uDir.position.set(-5, 16, -8);
           state.userScene.add(uDir);
+
+        const uFront = new THREE.DirectionalLight(0xf1f5f9, 1.35);
+        uFront.position.set(5, 11, 10);
+        state.userScene.add(uFront);
 
           state.userScene.add(state.userBeacon.root);
         }
@@ -1082,6 +868,9 @@
 
         // 2. Headlights STRICTLY OFF in Daylight, ON in Night; Amber Hazard Blinkers on lock/save
         state.jeep.headlightGroup.visible = !state.isDaylight && lp < 0.5;
+      state.jeep.materials.headlightLens.emissiveIntensity = state.isDaylight ? 0.16 : 1.15;
+      state.jeep.materials.taillightRed.emissiveIntensity = state.isDaylight ? 0.18 : 0.95;
+
         if (state.hazardEndMs > now) {
           const remain = state.hazardEndMs - now;
           const phaseOn = Math.floor(remain / 155) % 2 === 0;
@@ -1112,7 +901,6 @@
         const mapBearing = state.map ? state.map.getBearing() : 0;
         const mapPitch = state.map ? Math.max(12, state.map.getPitch()) : 32;
         const mapZoom = state.map ? state.map.getZoom() : 16.5;
-        // Keep exact lane proportion at street zoom (>=16.3), boost gently when zoomed out to overview
         const zoomBoost = Math.max(1.0, Math.min(2.55, Math.pow(2, Math.max(0, 16.3 - mapZoom) * 0.52)));
 
         const bRad = (mapBearing * Math.PI) / 180;
@@ -1150,7 +938,7 @@
         gl.clear(gl.DEPTH_BUFFER_BIT);
         state.renderer.render(state.scene, state.camera);
 
-        // 6. Render Live 3D User Navigator Beacon + Magnetic Compass Cone
+      // 6. Render Live 3D User Character Figurine (Federico blue vs Alice pink) + Magnetic Compass Cone
         if (state.userVisible && state.userBeacon && state.userScene && state.userCamera) {
           const dLng = state.userTargetLng - state.userLng;
           const dLat = state.userTargetLat - state.userLat;
@@ -1175,14 +963,27 @@
           }
 
           state.userBeacon.headingGroup.rotation.y = -(state.userHeadingDeg * Math.PI) / 180;
-          state.userBeacon.coneMat.map = state.isDaylight
-            ? state.userBeacon.coneTexDay
-            : state.userBeacon.coneTexNight;
-          state.userBeacon.ringMat.color.setHex(state.isDaylight ? 0x0284c7 : 0x38bdf8);
+        const texSet = state.userBeacon.coneTextures;
+        state.userBeacon.coneMat.map = state.isAliceProfile
+          ? state.isDaylight
+            ? texSet.pinkDay
+            : texSet.pinkNight
+          : state.isDaylight
+            ? texSet.blueDay
+            : texSet.blueNight;
+        state.userBeacon.ringMat.color.setHex(
+          state.isAliceProfile
+            ? state.isDaylight
+              ? 0xdb2777
+              : 0xf472b6
+            : state.isDaylight
+              ? 0x0284c7
+              : 0x38bdf8
+        );
 
           state.userCamera.position.copy(state.camera.position);
           state.userCamera.up.set(0, 1, 0);
-          state.userCamera.lookAt(0, 0.45, 0);
+        state.userCamera.lookAt(0, 0.72, 0);
           state.userCamera.updateMatrixWorld(true);
 
           const umc = window.maplibregl.MercatorCoordinate.fromLngLat([state.userLng, state.userLat], 0);
@@ -1229,9 +1030,7 @@
             changed = true;
           }
         }
-        if (changed && state.map && !state.paused) {
-          state.map.triggerRepaint();
-        }
+      if (changed) requestRepaint();
       },
       setUserPose({ lng, lat, headingDeg, visible, immediate }) {
         let changed = false;
@@ -1270,9 +1069,16 @@
             changed = true;
           }
         }
-        if (changed && state.map && !state.paused) {
-          state.map.triggerRepaint();
+      if (changed) requestRepaint();
+    },
+    setDriverProfile(profileName) {
+      const nextIsAlice = String(profileName || '').trim().toLowerCase() === 'alice';
+      if (state.isAliceProfile === nextIsAlice) return;
+      state.isAliceProfile = nextIsAlice;
+      if (state.userBeacon) {
+        state.userBeacon.setProfile(nextIsAlice);
         }
+      requestRepaint();
       },
       setLifted(lifted, triggerDropBounce = false) {
         const next = Boolean(lifted);
@@ -1281,29 +1087,25 @@
         if (wasLifted && !next && triggerDropBounce) {
           state.bounceStartMs = performance.now();
         }
-        if ((wasLifted !== next || triggerDropBounce) && state.map && !state.paused) {
-          state.map.triggerRepaint();
-        }
+      if (wasLifted !== next || triggerDropBounce) requestRepaint();
       },
       setDaylight(isDaylight) {
         const next = Boolean(isDaylight);
         if (state.isDaylight === next) return;
         state.isDaylight = next;
-        if (state.map && !state.paused) state.map.triggerRepaint();
+      requestRepaint();
       },
       setPaused(paused) {
         const next = Boolean(paused);
         if (state.paused === next) return;
         state.paused = next;
-        if (!next && state.map) {
-          state.map.triggerRepaint();
-        }
+      if (!next) requestRepaint();
       },
       triggerLockAnimation() {
         const now = performance.now();
         state.bounceStartMs = now;
         state.hazardEndMs = now + 1450;
-        if (state.map && !state.paused) state.map.triggerRepaint();
+      requestRepaint();
       },
       getState: () => ({
         lng: state.lng,
@@ -1314,6 +1116,7 @@
         liftProgress: Number(state.liftProgress.toFixed(3)),
         headlightsVisible: state.jeep ? state.jeep.headlightGroup.visible : false,
         userVisible: state.userVisible,
+      userProfile: state.isAliceProfile ? 'Alice' : 'Federico',
         userLng: state.userLng,
         userLat: state.userLat,
         userHeadingDeg: Number(state.userHeadingDeg.toFixed(1)),
@@ -1325,8 +1128,9 @@
   }
 
   /**
-   * Creates an on-demand Three.js Oblique 3D Gyroscopic Compass (~48° perspective)
-   * for the fullscreen #radarOverlay. Renders 0 FPS whenever #radarOverlay is closed!
+   * Creates an on-demand Three.js Less-Tilted (~21°) 3D Gyroscopic Compass
+   * powered by Sculta ./compass-3d.glb with smooth rounded bicolore needle & details.
+   * Renders 0 FPS whenever #radarOverlay is closed!
    */
   function createRadarCompass3DController(canvas) {
     const THREE = window.THREE;
@@ -1349,26 +1153,26 @@
     renderer.toneMappingExposure = 1.16;
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 40);
-    // ~48° oblique perspective with generous margin around the entire 3D bezel & cylinder base
-    camera.position.set(0, 5.18, 5.68);
-    camera.lookAt(0, -0.04, 0.04);
+    // ~21.0° from zenith (atan2(3.02, 7.85)): nearly parallel to the screen for bold round legibility
+    // while keeping tangible 3D rim thickness, raised rounded ticks, and levitating needle depth!
+    const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 40);
+    camera.position.set(0, 7.85, 3.02);
+    camera.lookAt(0, 0.0, 0.08);
 
-    // Studio lighting tailored for dark brushed titanium + metallic Punk'n Orange
-    const hemi = new THREE.HemisphereLight(0xf8fafc, 0x090d16, 1.85);
+    const hemi = new THREE.HemisphereLight(0xf8fafc, 0x090d16, 1.9);
     hemi.position.set(0, 12, 0);
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight(0xfffaf2, 3.3);
-    keyLight.position.set(-4.5, 8.5, 5.2);
+    const keyLight = new THREE.DirectionalLight(0xfffaf2, 3.35);
+    keyLight.position.set(-4.2, 9.2, 4.6);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x7dd3fc, 1.45);
-    rimLight.position.set(5.5, 4.2, -5.8);
+    const rimLight = new THREE.DirectionalLight(0x7dd3fc, 1.5);
+    rimLight.position.set(5.2, 4.8, -5.2);
     scene.add(rimLight);
 
     const warmBounce = new THREE.PointLight(0xff5500, 2.1, 9.5);
-    warmBounce.position.set(0, 1.4, 2.4);
+    warmBounce.position.set(0, 1.8, 2.2);
     scene.add(warmBounce);
 
     const gimbalGroup = new THREE.Group();
@@ -1376,8 +1180,8 @@
 
     // 1. Soft under-instrument ambient aura shadow/glow
     const auraTex = createRadialGlowTexture(
-      'rgba(255, 85, 0, 0.34)',
-      'rgba(15, 23, 42, 0.45)',
+    'rgba(255, 85, 0, 0.32)',
+    'rgba(15, 23, 42, 0.46)',
       'rgba(0, 0, 0, 0)'
     );
     const auraPlane = new THREE.Mesh(
@@ -1392,48 +1196,12 @@
     auraPlane.position.y = -0.29;
     gimbalGroup.add(auraPlane);
 
-    // Materials
-    const gunmetalMat = new THREE.MeshPhysicalMaterial({
-      color: 0x151b26,
-      emissive: 0x070a10,
-      emissiveIntensity: 0.35,
-      metalness: 0.82,
-      roughness: 0.26,
-      clearcoat: 0.55,
-      clearcoatRoughness: 0.2,
-    });
-    const brushedRimMat = new THREE.MeshPhysicalMaterial({
-      color: 0x334155,
-      emissive: 0x0b111d,
-      emissiveIntensity: 0.25,
-      metalness: 0.86,
-      roughness: 0.22,
-      clearcoat: 0.7,
-    });
-    const dialDishMat = new THREE.MeshStandardMaterial({
-      color: 0x070a10,
-      roughness: 0.58,
-      metalness: 0.35,
-    });
-    const platinumMat = new THREE.MeshPhysicalMaterial({
-      color: 0xe2e8f0,
-      emissive: 0x1e293b,
-      emissiveIntensity: 0.22,
-      metalness: 0.78,
-      roughness: 0.18,
-      clearcoat: 0.8,
-    });
-    const minorTickMat = new THREE.MeshStandardMaterial({
-      color: 0x64748b,
-      roughness: 0.38,
-      metalness: 0.55,
-    });
     const punknOrangeMat = new THREE.MeshPhysicalMaterial({
       color: 0xff5500,
       emissive: 0x5c1900,
       emissiveIntensity: 0.48,
       metalness: 0.28,
-      roughness: 0.2,
+    roughness: 0.18,
       clearcoat: 1.0,
       clearcoatRoughness: 0.08,
     });
@@ -1443,57 +1211,17 @@
       opacity: 0.34,
     });
 
-    // 2. Heavy 3D Cylindrical Satin Titanium Base + Chamfered Outer Bezel
-    const baseCylinder = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.34, 2.45, 0.36, 72),
-      gunmetalMat
-    );
-    baseCylinder.position.y = -0.1;
-    gimbalGroup.add(baseCylinder);
-
-    const lowerChromeLip = new THREE.Mesh(
-      new THREE.TorusGeometry(2.41, 0.028, 12, 72),
-      brushedRimMat
-    );
-    lowerChromeLip.rotation.x = Math.PI / 2;
-    lowerChromeLip.position.y = -0.23;
-    gimbalGroup.add(lowerChromeLip);
-
-    const upperBezel = new THREE.Mesh(
-      new THREE.TorusGeometry(2.22, 0.135, 22, 72),
-      brushedRimMat
-    );
-    upperBezel.rotation.x = Math.PI / 2;
-    upperBezel.scale.set(1, 1, 0.68);
-    upperBezel.position.y = 0.09;
-    gimbalGroup.add(upperBezel);
-
-    const innerStepRing = new THREE.Mesh(
-      new THREE.TorusGeometry(2.08, 0.025, 12, 72),
-      platinumMat
-    );
-    innerStepRing.rotation.x = Math.PI / 2;
-    innerStepRing.position.y = 0.12;
-    gimbalGroup.add(innerStepRing);
-
-    const dialDish = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.1, 2.1, 0.06, 64),
-      dialDishMat
-    );
-    dialDish.position.y = 0.01;
-    gimbalGroup.add(dialDish);
-
-    // Concentric luminous rings on the recessed obsidian floor
+    // Concentric luminous guide rings on the recessed obsidian floor
     const lockRing = new THREE.Mesh(
-      new THREE.TorusGeometry(1.62, 0.028, 14, 72),
+    new THREE.TorusGeometry(1.62, 0.026, 14, 72),
       lockRingMat
     );
     lockRing.rotation.x = Math.PI / 2;
-    lockRing.position.y = 0.052;
+    lockRing.position.y = 0.042;
     gimbalGroup.add(lockRing);
 
     const innerGuideRing = new THREE.Mesh(
-      new THREE.TorusGeometry(1.02, 0.014, 10, 64),
+    new THREE.TorusGeometry(1.02, 0.013, 10, 64),
       new THREE.MeshBasicMaterial({
         color: 0x94a3b8,
         transparent: true,
@@ -1501,46 +1229,16 @@
       })
     );
     innerGuideRing.rotation.x = Math.PI / 2;
-    innerGuideRing.position.y = 0.048;
+    innerGuideRing.position.y = 0.038;
     gimbalGroup.add(innerGuideRing);
 
-    // Fixed 12-o'clock Lubber Wedge on the top bezel (points inward toward center)
-    const lubberGeo = new THREE.ConeGeometry(0.11, 0.26, 4);
-    lubberGeo.rotateX(Math.PI / 2);
-    lubberGeo.scale(0.85, 0.45, 1);
-    const lubberMesh = new THREE.Mesh(lubberGeo, punknOrangeMat);
-    lubberMesh.position.set(0, 0.19, -2.18);
-    gimbalGroup.add(lubberMesh);
+    const caseGroup = new THREE.Group();
+    gimbalGroup.add(caseGroup);
 
-    // 3. Rotating 3D Azimuth Dial Ring (72 raised 3D metallic ticks + Target Wrangler Pip + Cardinal Anchors)
     const dialGroup = new THREE.Group();
     gimbalGroup.add(dialGroup);
 
-    const minorGeo = new THREE.BoxGeometry(0.024, 0.042, 0.11);
-    const majorGeo = new THREE.BoxGeometry(0.038, 0.068, 0.18);
-    const cardGeo = new THREE.BoxGeometry(0.062, 0.095, 0.24);
-
-    for (let deg = 0; deg < 360; deg += 5) {
-      const isCard = deg % 90 === 0;
-      const isMajor = deg % 30 === 0;
-      const rad = (deg * Math.PI) / 180;
-      const r = isCard ? 1.92 : isMajor ? 1.95 : 1.98;
-      const geo = isCard ? cardGeo : isMajor ? majorGeo : minorGeo;
-      const mat = deg === 0 ? punknOrangeMat : isCard || isMajor ? platinumMat : minorTickMat;
-      const tick = new THREE.Mesh(geo, mat);
-      tick.position.set(Math.sin(rad) * r, isCard ? 0.095 : 0.075, -Math.cos(rad) * r);
-      tick.rotation.y = -rad;
-      dialGroup.add(tick);
-    }
-
-    // 3D Target Bearing Pip on the bezel rim (shows exact Wrangler azimuth on the dial)
     const targetPipGroup = new THREE.Group();
-    const pipGem = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.105, 0),
-      punknOrangeMat
-    );
-    pipGem.scale.set(0.9, 0.65, 1.25);
-    pipGem.position.set(0, 0.21, -2.22);
     const pipHalo = new THREE.Mesh(
       new THREE.RingGeometry(0.11, 0.165, 24),
       new THREE.MeshBasicMaterial({
@@ -1551,123 +1249,116 @@
       })
     );
     pipHalo.rotation.x = -Math.PI / 2;
-    pipHalo.position.set(0, 0.185, -2.22);
-    targetPipGroup.add(pipGem, pipHalo);
+    pipHalo.position.set(0, 0.188, -2.22);
+    targetPipGroup.add(pipHalo);
     dialGroup.add(targetPipGroup);
 
-    // Invisible 3D world anchors inside the recessed dial ring so N / E / S / O stay 100% upright & never clip edges
+    // Invisible 3D world anchors inside the recessed dial ring so N / E / S / O stay 100% upright
     const cardinalAnchors = {
       N: new THREE.Object3D(),
       E: new THREE.Object3D(),
       S: new THREE.Object3D(),
       O: new THREE.Object3D(),
     };
-    const cardRadius = 1.64;
-    cardinalAnchors.N.position.set(0, 0.14, -cardRadius);
-    cardinalAnchors.E.position.set(cardRadius, 0.14, 0);
-    cardinalAnchors.S.position.set(0, 0.14, cardRadius);
-    cardinalAnchors.O.position.set(-cardRadius, 0.14, 0);
+    const cardRadius = 1.62;
+    cardinalAnchors.N.position.set(0, 0.12, -cardRadius);
+    cardinalAnchors.E.position.set(cardRadius, 0.12, 0);
+    cardinalAnchors.S.position.set(0, 0.12, cardRadius);
+    cardinalAnchors.O.position.set(-cardRadius, 0.12, 0);
     dialGroup.add(cardinalAnchors.N, cardinalAnchors.E, cardinalAnchors.S, cardinalAnchors.O);
 
-    // 4. Levitating Faceted 3D Jeep Precision Arrow + Real Cast Shadow on Dial
     const arrowYawGroup = new THREE.Group();
     gimbalGroup.add(arrowYawGroup);
 
-    // Soft cast shadow on the recessed dial dish (rotates with arrow yaw, offset slightly down-right)
-    const arrowShadowShape = new THREE.Shape();
-    arrowShadowShape.moveTo(0, 1.38);
-    arrowShadowShape.lineTo(0.56, -0.2);
-    arrowShadowShape.lineTo(0.18, -0.05);
-    arrowShadowShape.lineTo(0.18, -0.96);
-    arrowShadowShape.lineTo(-0.18, -0.96);
-    arrowShadowShape.lineTo(-0.18, -0.05);
-    arrowShadowShape.lineTo(-0.56, -0.2);
-    arrowShadowShape.closePath();
+    // Smooth filleted cast shadow on the recessed dial dish (zero sharp corners!)
+    const shadowShape = new THREE.Shape();
+    shadowShape.moveTo(0, 1.34);
+    shadowShape.quadraticCurveTo(0.08, 1.34, 0.50, -0.10);
+    shadowShape.quadraticCurveTo(0.54, -0.22, 0.42, -0.18);
+    shadowShape.quadraticCurveTo(0.21, -0.10, 0.19, -0.22);
+    shadowShape.lineTo(0.16, -0.88);
+    shadowShape.quadraticCurveTo(0.15, -0.98, 0.0, -0.98);
+    shadowShape.quadraticCurveTo(-0.15, -0.98, -0.16, -0.88);
+    shadowShape.lineTo(-0.19, -0.22);
+    shadowShape.quadraticCurveTo(-0.21, -0.10, -0.42, -0.18);
+    shadowShape.quadraticCurveTo(-0.54, -0.22, -0.50, -0.10);
+    shadowShape.quadraticCurveTo(-0.08, 1.34, 0, 1.34);
+    shadowShape.closePath();
 
-    const shadowGeo = new THREE.ShapeGeometry(arrowShadowShape);
+    const shadowGeo = new THREE.ShapeGeometry(shadowShape, 20);
     shadowGeo.rotateX(-Math.PI / 2);
     const arrowShadowMesh = new THREE.Mesh(
       shadowGeo,
       new THREE.MeshBasicMaterial({
         color: 0x000000,
         transparent: true,
-        opacity: 0.58,
+      opacity: 0.52,
         depthWrite: false,
       })
     );
-    arrowShadowMesh.position.set(0.08, 0.058, 0.11);
-    arrowShadowMesh.scale.setScalar(1.04);
+    arrowShadowMesh.position.set(0.05, 0.048, 0.08);
+    arrowShadowMesh.scale.setScalar(1.02);
     arrowYawGroup.add(arrowShadowMesh);
 
     const arrowFloatGroup = new THREE.Group();
-    arrowFloatGroup.position.y = 0.34;
-
-    const arrowBodyGeo = new THREE.ExtrudeGeometry(arrowShadowShape, {
-      depth: 0.16,
-      bevelEnabled: true,
-      bevelSegments: 2,
-      steps: 1,
-      bevelSize: 0.045,
-      bevelThickness: 0.05,
-    });
-    arrowBodyGeo.rotateX(-Math.PI / 2);
-    const arrowBodyMesh = new THREE.Mesh(arrowBodyGeo, punknOrangeMat);
-    arrowFloatGroup.add(arrowBodyMesh);
-
-    // Crisp centerline light-catching spine + machined gyro hub cap on top of the 3D arrow
-    const spineMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.055, 0.035, 1.82),
-      platinumMat
-    );
-    spineMesh.position.set(0, 0.225, -0.18);
-    arrowFloatGroup.add(spineMesh);
-
-    const hubBase = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.21, 0.25, 0.12, 28),
-      gunmetalMat
-    );
-    hubBase.position.y = 0.22;
-    const hubRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.17, 0.025, 10, 28),
-      platinumMat
-    );
-    hubRing.rotation.x = Math.PI / 2;
-    hubRing.position.y = 0.282;
-    arrowFloatGroup.add(hubBase, hubRing);
-
     arrowYawGroup.add(arrowFloatGroup);
 
-    // 5. 3D Arrived (<=10m) Levitating Wrangler 7-Slot Medallion
     const hereGroup = new THREE.Group();
     hereGroup.visible = false;
-    hereGroup.position.y = 0.42;
-
-    const medallionDisc = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.92, 0.96, 0.18, 48),
-      punknOrangeMat
-    );
-    const medallionRim = new THREE.Mesh(
-      new THREE.TorusGeometry(0.92, 0.045, 14, 48),
-      platinumMat
-    );
-    medallionRim.rotation.x = Math.PI / 2;
-    medallionRim.position.y = 0.08;
-    hereGroup.add(medallionDisc, medallionRim);
-
-    // 7 iconic vertical Jeep slots + 2 round headlights sculpted on top of the 3D medallion
-    const slotGeo3d = new THREE.BoxGeometry(0.075, 0.06, 0.56);
-    for (let i = 0; i < 7; i++) {
-      const sMesh = new THREE.Mesh(slotGeo3d, gunmetalMat);
-      sMesh.position.set((i - 3) * 0.125, 0.095, 0);
-      hereGroup.add(sMesh);
-    }
-    const hlMedGeo = new THREE.CylinderGeometry(0.13, 0.13, 0.065, 20);
-    [-0.58, 0.58].forEach((hx) => {
-      const hMesh = new THREE.Mesh(hlMedGeo, platinumMat);
-      hMesh.position.set(hx, 0.095, -0.06);
-      hereGroup.add(hMesh);
-    });
     gimbalGroup.add(hereGroup);
+
+    // Lightweight instant smooth placeholder while ./compass-3d.glb parses (~8ms)
+    const fbRing = new THREE.Mesh(
+    new THREE.TorusGeometry(2.22, 0.13, 20, 64),
+    new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.8, roughness: 0.24 })
+    );
+    fbRing.rotation.x = Math.PI / 2;
+    fbRing.position.y = 0.08;
+    caseGroup.add(fbRing);
+
+    const fbNeedle = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.16, 1.65, 10, 20),
+    punknOrangeMat
+    );
+    fbNeedle.rotation.x = Math.PI / 2;
+    fbNeedle.position.set(0, 0.36, -0.18);
+    arrowFloatGroup.add(fbNeedle);
+
+    // Load Sculta fused & smoothed ./compass-3d.glb
+    loadGlbParsed(THREE, './compass-3d.glb')
+    .then((parsed) => {
+      caseGroup.clear();
+      arrowFloatGroup.clear();
+
+      ['case_body', 'case_bezel', 'case_step'].forEach((n) => {
+        if (parsed.nodes[n]) caseGroup.add(cloneParsedNode(parsed.nodes[n]));
+      });
+      if (parsed.nodes.case_lubber) {
+        caseGroup.add(cloneParsedNode(parsed.nodes.case_lubber, punknOrangeMat));
+      }
+
+      ['dial_ticks_major', 'dial_ticks_minor'].forEach((n) => {
+        if (parsed.nodes[n]) dialGroup.add(cloneParsedNode(parsed.nodes[n]));
+      });
+      if (parsed.nodes.dial_north_tick) {
+        dialGroup.add(cloneParsedNode(parsed.nodes.dial_north_tick, punknOrangeMat));
+      }
+      if (parsed.nodes.target_pip) {
+        targetPipGroup.add(cloneParsedNode(parsed.nodes.target_pip, punknOrangeMat));
+      }
+
+      if (parsed.nodes.needle_north) {
+        arrowFloatGroup.add(cloneParsedNode(parsed.nodes.needle_north, punknOrangeMat));
+      }
+      ['needle_south', 'needle_hub', 'needle_hub_ring'].forEach((n) => {
+        if (parsed.nodes[n]) arrowFloatGroup.add(cloneParsedNode(parsed.nodes[n]));
+      });
+
+      ['here_disc', 'here_trim'].forEach((n) => {
+        if (parsed.nodes[n]) hereGroup.add(cloneParsedNode(parsed.nodes[n]));
+      });
+    })
+    .catch(() => {});
 
     const projVec = new THREE.Vector3();
     let lastW = 0;
@@ -1706,14 +1397,14 @@
       }) {
         const { cssW, cssH } = syncSize();
 
-        // Subtle ±6° handheld parallax from phone accelerometer/gyroscope
+      // Gentle ±4.5° handheld gyroscopic parallax calibrated around natural smartphone hold (~52°)
         const targetPitch =
           typeof tiltBeta === 'number' && Number.isFinite(tiltBeta)
-            ? Math.max(-6, Math.min(6, (tiltBeta - 42) * 0.16)) * (Math.PI / 180)
+          ? Math.max(-4.5, Math.min(4.5, (tiltBeta - 52) * 0.12)) * (Math.PI / 180)
             : 0;
         const targetRoll =
           typeof tiltGamma === 'number' && Number.isFinite(tiltGamma)
-            ? Math.max(-6, Math.min(6, -tiltGamma * 0.18)) * (Math.PI / 180)
+          ? Math.max(-4.5, Math.min(4.5, -tiltGamma * 0.14)) * (Math.PI / 180)
             : 0;
         smoothPitch += (targetPitch - smoothPitch) * 0.14;
         smoothRoll += (targetRoll - smoothRoll) * 0.14;
@@ -1723,26 +1414,25 @@
         dialGroup.rotation.y = (displayHeading * Math.PI) / 180;
         targetPipGroup.rotation.y = -(targetAzimuth * Math.PI) / 180;
 
-        // Levitating 3D arrow vs Arrived 3D Wrangler Medallion
+      // Levitating 3D rounded bicolore needle vs Arrived 3D Wrangler Medallion
         const pulse = Math.sin(nowMs / 420);
         arrowYawGroup.visible = !isHere;
         hereGroup.visible = isHere;
 
         if (!isHere) {
           arrowYawGroup.rotation.y = -(displayArrowAngle * Math.PI) / 180;
-          arrowFloatGroup.position.y = 0.34 + pulse * 0.025;
-          const shadowScale = 1.04 - pulse * 0.02;
+        arrowFloatGroup.position.y = pulse * 0.022;
+        const shadowScale = 1.02 - pulse * 0.018;
           arrowShadowMesh.scale.setScalar(shadowScale);
           punknOrangeMat.emissive.setHex(isAligned ? 0x9a3400 : 0x5c1900);
           punknOrangeMat.emissiveIntensity = isAligned ? 0.78 + pulse * 0.15 : 0.48;
         } else {
-          hereGroup.position.y = 0.42 + pulse * 0.04;
+        hereGroup.position.y = 0.05 + pulse * 0.035;
           hereGroup.rotation.y = Math.sin(nowMs / 900) * 0.12;
           punknOrangeMat.emissive.setHex(0x9a3400);
           punknOrangeMat.emissiveIntensity = 0.82 + pulse * 0.16;
         }
 
-        // Lock ring & ambient bounce response
         if (isHere) {
           lockRingMat.color.setHex(0x10b981);
           lockRingMat.opacity = 0.88;
@@ -1760,15 +1450,14 @@
         gimbalGroup.updateMatrixWorld(true);
         renderer.render(scene, camera);
 
-        // Project 3D cardinal anchors to exact 2D screen coordinates for crisp upright billboard labels
         const cardCoords = {};
         ['N', 'E', 'S', 'O'].forEach((key) => {
           cardinalAnchors[key].getWorldPosition(projVec);
-          const worldZ = projVec.z; // +Z is closer to foreground camera, -Z is further back
+        const worldZ = projVec.z;
           projVec.project(camera);
           const xPx = (projVec.x * 0.5 + 0.5) * cssW;
           const yPx = (-projVec.y * 0.5 + 0.5) * cssH;
-          const depthScale = 0.96 + (worldZ / cardRadius) * 0.1;
+        const depthScale = 0.97 + (worldZ / cardRadius) * 0.06;
           cardCoords[key] = { xPx, yPx, depthScale };
         });
 
