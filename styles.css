@@ -348,12 +348,17 @@ textarea {
   z-index: 20;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 9px;
   transition: transform 220ms var(--ease-out-expo), opacity 160ms ease;
 }
 
 .app-shell.has-undo-toast .side-orb-pair {
   transform: translate3d(0, -64px, 0);
+}
+
+.orb-btn.is-user-focus {
+  border-color: rgba(56, 189, 248, 0.72);
+  color: #38bdf8;
 }
 
 .orb-btn.is-closeup {

@@ -1753,6 +1753,13 @@
       }
     });
 
+    map.on('dragstart', () => {
+      state.cameraFocus = 'free';
+      state.isCloseUpOrbit = false;
+      $('btnCenterUser')?.classList.remove('is-user-focus');
+      $('btnOrbitJeep')?.classList.remove('is-closeup');
+    });
+
     map.on('click', (ev) => {
       const current = state.records[0];
       if (!current) return;
@@ -1774,13 +1781,102 @@
     });
   }
 
+  function flyToUser(coordsOverride = null) {
+    if (!map) return false;
+    const u = coordsOverride || state.userCoords;
+    if (!u || !Number.isFinite(u.lat) || !Number.isFinite(u.lng)) return false;
+
+    state.cameraFocus = 'user';
+    state.isCloseUpOrbit = false;
+    $('btnCenterUser')?.classList.add('is-user-focus');
+    $('btnOrbitJeep')?.classList.remove('is-closeup');
+
+    const current = state.records[0];
+    let targetBearing = map.getBearing();
+    if (current) {
+      const d = haversineMeters(u.lat, u.lng, current.lat, current.lng);
+      if (d >= 12) {
+        targetBearing = computeBearingDegrees(u.lat, u.lng, current.lat, current.lng);
+      }
+    } else if (typeof state.deviceHeading === 'number' && Number.isFinite(state.deviceHeading)) {
+      targetBearing = state.deviceHeading;
+    }
+
+    map.flyTo({
+      center: [u.lng, u.lat],
+      zoom: 18.45,
+      pitch: 34,
+      bearing: targetBearing,
+      padding: { top: 44, bottom: 104, left: 0, right: 0 },
+      duration: 640,
+      essential: true,
+    });
+    hasFlownInitial = true;
+    return true;
+  }
+
+  function centerOnMeAction() {
+    vibrateSafe(12);
+    if (isIosCompassPermissionRequired() && !state.iosPermissionGranted) {
+      requestIosCompassPermission().catch(() => {});
+    }
+    startContinuousUserTracking();
+
+    const hadLiveFix = state.lastLiveGpsAt > 0 && Boolean(state.userCoords);
+    if (state.userCoords && (hadLiveFix || !navigator.geolocation)) {
+      flyToUser(state.userCoords);
+    } else if (!navigator.geolocation) {
+      showToast('Geolocalizzazione non disponibile su questo dispositivo.');
+      return;
+    } else {
+      showToast('Rilevamento posizione GPS…');
+    }
+
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        if (!pos || !pos.coords) return;
+        const nextLat = Math.round(pos.coords.latitude * 1e6) / 1e6;
+        const nextLng = Math.round(pos.coords.longitude * 1e6) / 1e6;
+        if (!Number.isFinite(nextLat) || !Number.isFinite(nextLng)) return;
+        const prev = state.userCoords;
+        state.userCoords = { lat: nextLat, lng: nextLng };
+        state.lastLiveGpsPos = {
+          coords: {
+            latitude: nextLat,
+            longitude: nextLng,
+            accuracy: typeof pos.coords.accuracy === 'number' ? pos.coords.accuracy : 8,
+          },
+          timestamp: pos.timestamp || Date.now(),
+        };
+        state.lastLiveGpsAt = Date.now();
+        renderCapsuleMetaLine(state.records[0]);
+        updateMapGeoJSONAnd3DPose();
+
+        if (!hadLiveFix || !prev || haversineMeters(prev.lat, prev.lng, nextLat, nextLng) > 3) {
+          flyToUser(state.userCoords);
+        }
+      },
+      () => {
+        if (state.userCoords) {
+          flyToUser(state.userCoords);
+        } else {
+          showToast('Attiva il GPS per centrare sulla tua posizione.');
+        }
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 3000 }
+    );
+  }
+
   function flyToJeep(closeUp = false) {
     if (!map) return;
     const current = state.records[0];
     if (!current) return;
 
+    state.cameraFocus = 'jeep';
     state.isCloseUpOrbit = Boolean(closeUp);
-    $('btnOrbitJeep').classList.toggle('is-closeup', state.isCloseUpOrbit);
+    $('btnCenterUser')?.classList.remove('is-user-focus');
+    $('btnOrbitJeep')?.classList.toggle('is-closeup', state.isCloseUpOrbit);
 
     if (closeUp) {
       const heroBearing = (state.jeepBearing + 156) % 360;
@@ -3566,10 +3662,22 @@
       });
     });
 
-    // 3. Right-Edge Micro-Orbs (3D Wrangler Orbit Toggle & Radar Bussola)
+    // 3. Right-Edge Micro-Orbs: Center Me, Center Wrangler (Orange W) & Radar Bussola
+    $('btnCenterUser').addEventListener('click', () => {
+      centerOnMeAction();
+    });
+
     $('btnOrbitJeep').addEventListener('click', () => {
-      vibrateSafe(10);
-      flyToJeep(!state.isCloseUpOrbit);
+      vibrateSafe(12);
+      const current = state.records[0];
+      if (!current || !map) return;
+      const center = map.getCenter();
+      const distFromJeep = haversineMeters(center.lat, center.lng, current.lat, current.lng);
+      if (state.cameraFocus !== 'jeep' || distFromJeep > 42) {
+        flyToJeep(true);
+      } else {
+        flyToJeep(!state.isCloseUpOrbit);
+      }
     });
 
     $('btnOpenRadar').addEventListener('click', openRadarOverlay);
@@ -4395,10 +4503,24 @@
     }, 20000);
 
     if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      let refreshingSw = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController || refreshingSw) return;
+        const activeTag = document.activeElement && document.activeElement.tagName;
+        if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+        refreshingSw = true;
+        window.location.reload();
+      });
       window.addEventListener(
         'load',
         () => {
-          navigator.serviceWorker.register('./sw.js').catch(() => {});
+          navigator.serviceWorker
+            .register('./sw.js', { updateViaCache: 'none' })
+            .then((reg) => {
+              reg.update().catch(() => {});
+            })
+            .catch(() => {});
         },
         { once: true }
       );
@@ -4428,6 +4550,8 @@
     describeRadarGuidance,
     activateDemoMode,
     setRefineMode,
+    flyToUser,
+    centerOnMeAction,
     flyToJeep,
     openSpotSheet,
     openMenuSheet,

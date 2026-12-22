@@ -1,5 +1,5 @@
-const CACHE_NAME = 'jeep-wrangler-shell-v7';
-const TILE_CACHE = 'jeep-wrangler-tiles-v7';
+const CACHE_NAME = 'jeep-wrangler-shell-v8';
+const TILE_CACHE = 'jeep-wrangler-tiles-v8';
 
 const APP_SHELL = [
   './',
@@ -108,19 +108,18 @@ self.addEventListener('fetch', (event) => {
       return;
     }
 
-    // Stale-while-revalidate for app shell (instant startup even on weak garage cellular + background update)
+    // Network-first with instant cache fallback for HTML/CSS/JS shell (ensures immediate updates on phone reload!)
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
-        const cached = await cache.match(request);
-        const networkPromise = fetch(request)
-          .then((response) => {
-            if (response && response.ok) {
-              cache.put(request, response.clone());
-            }
-            return response;
-          })
-          .catch(() => cached || cache.match('./index.html'));
-        return cached || networkPromise;
+        try {
+          const response = await fetch(request);
+          if (response && response.ok) {
+            cache.put(request, response.clone());
+          }
+          return response;
+        } catch {
+          return (await cache.match(request)) || cache.match('./index.html');
+        }
       })
     );
   }

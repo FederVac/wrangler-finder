@@ -58,18 +58,31 @@
       <span class="orb-demo-dot hidden" id="demoStatusDot" aria-hidden="true"></span>
     </button>
 
-    <!-- Right Edge: Camera Framing & Radar Bussola (>= 44x44pt touch targets) -->
-    <div class="side-orb-pair" id="sideOrbPair" role="group" aria-label="Controlli vista mappa e Radar">
+    <!-- Right Edge: Center Me, Center Wrangler (Orange W) & Radar Bussola (>= 44x44pt touch targets) -->
+    <div class="side-orb-pair" id="sideOrbPair" role="group" aria-label="Controlli centraggio mappa e Radar">
       <button
         type="button"
         class="orb-btn orb-44"
-        id="btnOrbitJeep"
-        aria-label="Alterna vista percorso completo e primo piano Jeep"
+        id="btnCenterUser"
+        aria-label="Centra mappa sulla mia posizione"
       >
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="7.5"/>
           <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/>
           <path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22"/>
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        class="orb-btn orb-44"
+        id="btnOrbitJeep"
+        aria-label="Centra mappa sulla Jeep Wrangler"
+      >
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="8.4" stroke-width="1.75" opacity="0.88"/>
+          <path d="M12 1.8v2.1M12 20.1v2.1M1.8 12h2.1M20.1 12h2.1" stroke-width="1.75" opacity="0.88"/>
+          <path d="M8.15 9.45L9.95 14.75L12 10.65L14.05 14.75L15.85 9.45" stroke="#FF5500" stroke-width="2.05"/>
         </svg>
       </button>
 
