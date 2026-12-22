@@ -418,8 +418,8 @@
     // 5. Sculta 3D Character Groups: Federico (./user-fede.glb) & Alice (./user-alice.glb)
     const fedeGroup = new THREE.Group();
     const aliceGroup = new THREE.Group();
-    fedeGroup.scale.setScalar(0.86);
-    aliceGroup.scale.setScalar(0.86);
+    fedeGroup.scale.setScalar(0.88);
+    aliceGroup.scale.setScalar(0.88);
     fedeGroup.visible = true;
     aliceGroup.visible = false;
     hoverGroup.add(fedeGroup, aliceGroup);
@@ -440,12 +440,19 @@
           if (m.isMesh && m.material) {
             if (name.includes('halo')) {
               m.material.emissiveIntensity = 1.25;
-            } else if (name.includes('eyes')) {
+            } else if (name.includes('eye_highlight')) {
+              m.material.color.setHex(0xffffff);
+              m.material.emissive = new THREE.Color(0xffffff);
+              m.material.emissiveIntensity = 0.92;
+              m.material.roughness = 0.04;
+            } else if (name.includes('eyes') || name.includes('eye_whites')) {
               m.material.clearcoat = 1.0;
               m.material.clearcoatRoughness = 0.04;
             } else if (name.includes('hair') || name.includes('headband')) {
               m.material.clearcoat = 0.35;
               m.material.clearcoatRoughness = 0.28;
+            } else if (name.includes('blush')) {
+              m.material.roughness = 0.62;
             }
           }
         });
@@ -453,7 +460,7 @@
       });
     };
 
-    loadGlbParsed(THREE, './user-fede.glb?v=13')
+    loadGlbParsed(THREE, './user-fede.glb?v=14')
       .then((parsed) => {
         populateCharacterGroup(fedeGroup, parsed);
         fedeLoaded = true;
@@ -462,7 +469,7 @@
       })
       .catch(() => {});
 
-    loadGlbParsed(THREE, './user-alice.glb?v=13')
+    loadGlbParsed(THREE, './user-alice.glb?v=14')
       .then((parsed) => {
         populateCharacterGroup(aliceGroup, parsed);
         aliceLoaded = true;
@@ -635,8 +642,8 @@
 
     const hazardMeshes = [];
 
-    // 3. Load Sculta fused & smoothed ./wrangler-sahara.glb?v=13
-    loadGlbParsed(THREE, './wrangler-sahara.glb?v=13')
+    // 3. Load Sculta fused & smoothed ./wrangler-sahara.glb?v=14
+    loadGlbParsed(THREE, './wrangler-sahara.glb?v=14')
       .then((parsed) => {
         if (fallbackShell.parent) fallbackShell.parent.remove(fallbackShell);
         const nodeMatMap = {
@@ -1324,8 +1331,8 @@
     fbNeedle.position.set(0, 0.36, -0.18);
     arrowFloatGroup.add(fbNeedle);
 
-    // Load Sculta fused & smoothed ./compass-3d.glb?v=13
-    loadGlbParsed(THREE, './compass-3d.glb?v=13')
+    // Load Sculta fused & smoothed ./compass-3d.glb?v=14
+    loadGlbParsed(THREE, './compass-3d.glb?v=14')
     .then((parsed) => {
       caseGroup.clear();
       arrowFloatGroup.clear();

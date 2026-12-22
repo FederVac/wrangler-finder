@@ -1558,6 +1558,167 @@ textarea {
   transform: scale(0.95);
 }
 
+.bt-cloud-action-primary {
+  background: var(--accent-jeep);
+  border-color: transparent;
+  color: var(--accent-on-jeep);
+  font-weight: 700;
+}
+
+.bt-copy-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#btPayloadOutput {
+  font-size: 0.78rem;
+  line-height: 1.32;
+  padding: 9px 11px;
+}
+
+.copy-pill-btn {
+  min-height: 30px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  background: rgba(14, 165, 233, 0.14);
+  color: #38bdf8;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  transition: transform 80ms ease, background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+[data-theme='daylight'] .copy-pill-btn {
+  color: #0284c7;
+  background: rgba(2, 132, 199, 0.11);
+  border-color: rgba(2, 132, 199, 0.34);
+}
+
+.copy-pill-btn:active {
+  transform: scale(0.94);
+}
+
+.copy-pill-btn.is-copied {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(16, 185, 129, 0.62);
+  color: #10b981;
+}
+
+[data-theme='daylight'] .copy-pill-btn.is-copied {
+  color: #047857;
+  background: rgba(16, 185, 129, 0.16);
+}
+
+.bt-android-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bt-zero-kb-note {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--ink-secondary);
+}
+
+.md-step-card {
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: var(--bg-recessed);
+  border: 1px solid var(--border-glass);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.md-step-card.is-trigger {
+  border-color: rgba(239, 68, 68, 0.28);
+}
+
+.md-step-card.is-action {
+  border-color: rgba(56, 189, 248, 0.28);
+}
+
+.md-step-header {
+  display: flex;
+  align-items: center;
+}
+
+.md-step-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.73rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.md-step-badge.is-red {
+  background: rgba(239, 68, 68, 0.18);
+  color: #f87171;
+}
+
+[data-theme='daylight'] .md-step-badge.is-red {
+  background: rgba(239, 68, 68, 0.13);
+  color: #dc2626;
+}
+
+.md-step-badge.is-blue {
+  background: rgba(56, 189, 248, 0.18);
+  color: #38bdf8;
+}
+
+[data-theme='daylight'] .md-step-badge.is-blue {
+  background: rgba(2, 132, 199, 0.13);
+  color: #0284c7;
+}
+
+.md-step-body {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.44;
+  color: var(--ink-primary);
+}
+
+.md-tabs-checklist {
+  margin: 2px 0 0;
+  padding-left: 17px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.8rem;
+  line-height: 1.42;
+  color: var(--ink-primary);
+}
+
+.md-error400-box {
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: rgba(245, 158, 11, 0.11);
+  border: 1px solid rgba(245, 158, 11, 0.38);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.md-error400-title {
+  font-size: 0.79rem;
+  color: var(--ink-primary);
+}
+
+.md-error400-list {
+  margin: 0;
+  padding-left: 17px;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--ink-secondary);
+}
+
 .os-switcher {
   display: grid;
   grid-template-columns: 1fr 1fr;

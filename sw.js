@@ -1,6 +1,6 @@
-const APP_VERSION = '1.7.2';
-const CACHE_NAME = 'wrangler-shell-v13';
-const TILE_CACHE = 'wrangler-tiles-v13';
+const APP_VERSION = '1.7.3';
+const CACHE_NAME = 'wrangler-shell-v14';
+const TILE_CACHE = 'wrangler-tiles-v14';
 
 const APP_SHELL = [
   './',
@@ -124,7 +124,7 @@ self.addEventListener('fetch', (event) => {
       url.pathname.endsWith('.glb') ||
       Array.from(IMMUTABLE_ASSETS).some((suffix) => url.pathname.endsWith(suffix));
 
-    // Versioned cache-first (scoped to CACHE_NAME, ignoreSearch for ?v=13) for WebGL runtimes, Sculta .glb models & icons
+    // Versioned cache-first (scoped to CACHE_NAME, ignoreSearch for ?v=14) for WebGL runtimes, Sculta .glb models & icons
     if (isImmutable) {
       event.respondWith(
         caches.open(CACHE_NAME).then(async (cache) => {

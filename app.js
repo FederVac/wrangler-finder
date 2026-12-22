@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v1.7.2';
+  const APP_VERSION = 'v1.7.3';
 
   // Immutable storage keys across all app versions (guarantees zero data/server loss on PWA updates!)
   const STORAGE_KEYS = {
@@ -28,8 +28,9 @@
    */
   function parseCoordinate(raw, kind = 'lat') {
     if (raw === null || raw === undefined || raw === '') return null;
-    let cleaned = String(raw)
-      .trim()
+    const rawStr = String(raw).trim();
+    if (!rawStr || /[\[\]{}]/.test(rawStr)) return null;
+    let cleaned = rawStr
       .replace(/°/g, '')
       .replace(/\s+/g, '');
 
@@ -58,8 +59,9 @@
    */
   function parseAccuracy(raw) {
     if (raw === null || raw === undefined || raw === '') return null;
-    let cleaned = String(raw)
-      .trim()
+    const rawStr = String(raw).trim();
+    if (!rawStr || /[\[\]{}]/.test(rawStr)) return null;
+    let cleaned = rawStr
       .replace(/±/g, '')
       .replace(/m(etri)?/gi, '')
       .replace(/\s+/g, '');
@@ -115,24 +117,62 @@
     return s.slice(0, 32);
   }
 
+  function splitCoordPair(rawPair) {
+    if (typeof rawPair !== 'string') return [null, null];
+    const trimmed = rawPair.trim();
+    if (!trimmed || /[\[\]{}]/.test(trimmed)) return [null, null];
+    if (trimmed.includes(';')) {
+      const semi = trimmed.split(';');
+      if (semi.length === 2) return [semi[0].trim(), semi[1].trim()];
+    }
+    const comma = trimmed.split(',');
+    if (comma.length === 2) {
+      return [comma[0].trim(), comma[1].trim()];
+    }
+    if (comma.length === 4) {
+      return [`${comma[0].trim()}.${comma[1].trim()}`, `${comma[2].trim()}.${comma[3].trim()}`];
+    }
+    const ws = trimmed.split(/\s+/);
+    if (ws.length === 2) {
+      return [ws[0], ws[1]];
+    }
+    return [null, null];
+  }
+
+  function firstValidCoordinate(candidates, kind) {
+    for (let i = 0; i < candidates.length; i++) {
+      const parsed = parseCoordinate(candidates[i], kind);
+      if (parsed !== null) return parsed;
+    }
+    return null;
+  }
+
+  function firstValidAccuracy(candidates) {
+    for (let i = 0; i < candidates.length; i++) {
+      const parsed = parseAccuracy(candidates[i]);
+      if (parsed !== null) return parsed;
+    }
+    return null;
+  }
+
   /**
    * Normalizes any raw record coming from Firebase REST POST (manual app, iOS Shortcut, Android MacroDroid).
    */
   function normalizeParkingRecord(id, raw) {
     if (!raw || typeof raw !== 'object') return null;
 
-    const rawLat = raw.lat ?? raw.latitude ?? raw.latitudine;
-    const rawLng = raw.lng ?? raw.lon ?? raw.longitude ?? raw.longitudine;
+    const coordsPair = splitCoordPair(raw.coords);
+    const coords2Pair = splitCoordPair(raw.coords2);
+    const latlongPair = splitCoordPair(raw.latlong);
 
-    let lat = parseCoordinate(rawLat, 'lat');
-    let lng = parseCoordinate(rawLng, 'lng');
-    if ((lat === null || lng === null) && typeof raw.latlong === 'string') {
-      const parts = raw.latlong.split(',');
-      if (parts.length === 2) {
-        if (lat === null) lat = parseCoordinate(parts[0], 'lat');
-        if (lng === null) lng = parseCoordinate(parts[1], 'lng');
-      }
-    }
+    const lat = firstValidCoordinate(
+      [raw.lat, raw.lat2, raw.latitude, raw.latitudine, coordsPair[0], coords2Pair[0], latlongPair[0]],
+      'lat'
+    );
+    const lng = firstValidCoordinate(
+      [raw.lng, raw.lng2, raw.lon, raw.longitude, raw.longitudine, coordsPair[1], coords2Pair[1], latlongPair[1]],
+      'lng'
+    );
     if (lat === null || lng === null) return null;
 
     if (Math.abs(lat) < 0.0001 && Math.abs(lng) < 0.0001) return null;
@@ -152,7 +192,7 @@
       : typeof raw.modo === 'string' && raw.modo.trim()
         ? raw.modo.trim().slice(0, 24)
         : source;
-    const parsedAcc = parseAccuracy(raw.accuracy ?? raw.acc ?? raw.precisione ?? raw.hAcc);
+    const parsedAcc = firstValidAccuracy([raw.accuracy, raw.acc, raw.acc2, raw.precisione, raw.hAcc]);
     const accuracy = parsedAcc ?? (refined ? 3 : 12);
     const origLat = parseCoordinate(raw.rawLat, 'lat') ?? lat;
     const origLng = parseCoordinate(raw.rawLng, 'lng') ?? lng;
@@ -3508,18 +3548,26 @@
     });
   }
 
-  function buildMacroDroidExportJson(endpointUrl, driverName) {
+  function buildAndroidUniversalPayloadText(driverName) {
     const safeDriver = driverName === 'Alice' ? 'Alice' : 'Federico';
-    const bodyText = [
+    return [
       '{',
-      '  "lat": "{last_loc_lat}",',
-      '  "lng": "{last_loc_long}",',
-      '  "latlong": "{last_loc_latlong}",',
-      '  "acc": "{last_loc_accuracy}",',
+      '  "lat": "[last_loc_lat]",',
+      '  "lng": "[last_loc_long]",',
+      '  "lat2": "{last_loc_lat}",',
+      '  "lng2": "{last_loc_long}",',
+      '  "coords": "[last_loc_latlong]",',
+      '  "coords2": "{last_loc_latlong}",',
+      '  "acc": "[last_loc_accuracy]",',
+      '  "acc2": "{last_loc_accuracy}",',
       `  "by": "${safeDriver}",`,
       '  "source": "bluetooth"',
       '}',
     ].join('\n');
+  }
+
+  function buildMacroDroidExportJson(endpointUrl, driverName) {
+    const bodyText = buildAndroidUniversalPayloadText(driverName);
 
     const payload = {
       macroExportVersion: 1,
@@ -3615,20 +3663,23 @@
     const btBannerText = $('btCloudBannerText');
     const btnOpenSetup = $('btnBtOpenFirebaseSetup');
     const btnTestCloud = $('btnTestCloudBluetooth');
+    const btnSendTestSpot = $('btnSendTestCloudSpot');
     if (btBanner && btBannerText) {
       btBanner.classList.remove('is-warning', 'is-ready', 'is-ok', 'is-connected', 'is-error');
       if (hasRealConfig) {
         btBanner.classList.add('is-ready');
         btBannerText.textContent =
-          'Server Firebase collegato e attivo. Puoi scaricare la macro pronta qui sotto o testare il Cloud.';
+          'Server Firebase collegato e attivo. Puoi inviare un parcheggio di prova al Cloud o seguire i 3 passi qui sotto.';
         if (btnOpenSetup) btnOpenSetup.classList.add('hidden');
         if (btnTestCloud) btnTestCloud.classList.remove('hidden');
+        if (btnSendTestSpot) btnSendTestSpot.classList.remove('hidden');
       } else {
         btBanner.classList.add('is-warning');
         btBannerText.textContent =
           'Attenzione: sei ancora in modalità Locale (nessun server Firebase collegato). Configura prima "Sincronizzazione Cloud" nel menu, altrimenti MacroDroid darà errore!';
         if (btnOpenSetup) btnOpenSetup.classList.remove('hidden');
         if (btnTestCloud) btnTestCloud.classList.add('hidden');
+        if (btnSendTestSpot) btnSendTestSpot.classList.add('hidden');
       }
     }
 
@@ -3639,8 +3690,10 @@
     );
     $('magicLinkOutput').value = `${baseAppUrl}#cfg=${token}`;
 
-    const postEndpoint = `${sampleDbUrl}/stanze/${encodeURIComponent(sampleKey)}/parcheggi.json`;
+    const postEndpoint = `${String(sampleDbUrl).trim()}/stanze/${encodeURIComponent(String(sampleKey).trim())}/parcheggi.json`;
     $('btEndpointOutput').value = postEndpoint;
+    const ctOutput = $('btContentTypeOutput');
+    if (ctOutput) ctOutput.value = 'application/json';
 
     const isIos = state.btOsTab === 'ios';
     const activeDriver = state.profile === 'Alice' ? 'Alice' : 'Federico';
@@ -3648,6 +3701,12 @@
     $('btnBtFederico').classList.toggle('is-active', !isIos);
     $('btStepsIos').classList.toggle('hidden', !isIos);
     $('btStepsAndroid').classList.toggle('hidden', isIos);
+    const ctGroup = $('btContentTypeGroup');
+    if (ctGroup) ctGroup.classList.toggle('hidden', isIos);
+    const endpointLabel = $('btEndpointLabel');
+    const payloadLabel = $('btPayloadLabel');
+    if (endpointLabel) endpointLabel.textContent = isIos ? 'Indirizzo di invio rapido' : '1. URL da incollare';
+    if (payloadLabel) payloadLabel.textContent = isIos ? 'Dati posizione automatica' : '3. Corpo JSON universale';
     const androidQuickWrap = $('btAndroidQuickWrap');
     if (androidQuickWrap) androidQuickWrap.classList.toggle('hidden', isIos);
 
@@ -3667,17 +3726,8 @@
         2
       );
     } else {
-      payloadEl.rows = 8;
-      payloadEl.value = [
-        '{',
-        '  "lat": "{last_loc_lat}",',
-        '  "lng": "{last_loc_long}",',
-        '  "latlong": "{last_loc_latlong}",',
-        '  "acc": "{last_loc_accuracy}",',
-        `  "by": "${activeDriver}",`,
-        '  "source": "bluetooth"',
-        '}',
-      ].join('\n');
+      payloadEl.rows = 7;
+      payloadEl.value = buildAndroidUniversalPayloadText(activeDriver);
     }
 
     $('settingsDbUrl').value = state.config.dbUrl || '';
@@ -5122,11 +5172,34 @@
       btn.addEventListener('click', async () => {
         const target = $(btn.getAttribute('data-copytarget'));
         if (!target) return;
+        const shouldTrim = btn.getAttribute('data-copytrim') === '1';
+        const textToCopy = shouldTrim ? String(target.value || '').trim() : String(target.value || '');
+        const defaultLabel = btn.getAttribute('data-copylabel') || btn.textContent;
+        const flashCopied = () => {
+          vibrateSafe(10);
+          btn.classList.add('is-copied');
+          btn.textContent = 'Copiato!';
+          if (btn._copyTimer) clearTimeout(btn._copyTimer);
+          btn._copyTimer = setTimeout(() => {
+            btn.classList.remove('is-copied');
+            btn.textContent = defaultLabel;
+          }, 1800);
+        };
         try {
-          await navigator.clipboard.writeText(target.value);
+          await navigator.clipboard.writeText(textToCopy);
+          flashCopied();
           showToast('Copiato negli appunti!');
         } catch {
+          target.focus();
           target.select();
+          try {
+            if (document.execCommand('copy')) {
+              flashCopied();
+              showToast('Copiato negli appunti!');
+            }
+          } catch {
+            // Selection remains highlighted for manual copy
+          }
         }
       });
     });
@@ -5135,6 +5208,92 @@
     if (btnBtOpenFirebaseSetup) {
       btnBtOpenFirebaseSetup.addEventListener('click', () => {
         openMenuSubview('Settings');
+      });
+    }
+
+    const btnSendTestCloudSpot = $('btnSendTestCloudSpot');
+    if (btnSendTestCloudSpot) {
+      btnSendTestCloudSpot.addEventListener('click', async () => {
+        const hasRealFirebase =
+          state.mode === 'firebase' &&
+          Boolean(state.config.dbUrl) &&
+          Boolean(state.config.roomKey) &&
+          !/esempio/i.test(state.config.dbUrl) &&
+          !/esempio/i.test(state.config.roomKey);
+
+        const btBanner = $('btCloudStatusBanner');
+        const btBannerText = $('btCloudBannerText');
+
+        if (!hasRealFirebase) {
+          showToast('Configura prima il server Firebase nel menu!', 2600);
+          return;
+        }
+
+        const postUrl = `${state.config.dbUrl.trim()}/stanze/${encodeURIComponent(state.config.roomKey.trim())}/parcheggi.json`;
+        const refSpot = state.records[0] || { lat: 44.494887, lng: 11.342616 };
+        const driverName = state.profile === 'Alice' ? 'Alice' : 'Federico';
+        const probeBody = JSON.stringify({
+          lat: String(refSpot.lat),
+          lng: String(refSpot.lng),
+          lat2: '{last_loc_lat}',
+          lng2: '{last_loc_long}',
+          coords: `${refSpot.lat},${refSpot.lng}`,
+          coords2: '{last_loc_latlong}',
+          acc: '8.5',
+          acc2: '{last_loc_accuracy}',
+          by: driverName,
+          source: 'bluetooth',
+        });
+
+        btnSendTestCloudSpot.disabled = true;
+        if (btBannerText) btBannerText.textContent = 'Invio parcheggio di prova POST al Cloud in corso…';
+
+        try {
+          const res = await fetchWithTimeout(
+            postUrl,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: probeBody,
+            },
+            6000
+          );
+
+          if (res.ok) {
+            const created = await res.json().catch(() => null);
+            if (created && created.name) {
+              const delUrl = `${state.config.dbUrl.trim()}/stanze/${encodeURIComponent(state.config.roomKey.trim())}/parcheggi/${encodeURIComponent(created.name)}.json`;
+              await fetchWithTimeout(delUrl, { method: 'DELETE' }, 4500).catch(() => {});
+            }
+            const okMsg = 'POST 200 OK — Invio JSON MacroDroid accettato dal Cloud (test pulito rimosso)!';
+            if (btBanner) {
+              btBanner.classList.remove('is-warning', 'is-error');
+              btBanner.classList.add('is-ready');
+            }
+            if (btBannerText) btBannerText.textContent = okMsg;
+            vibrateSafe(14);
+            showToast(okMsg, 3200);
+          } else {
+            const rawText = (await res.text().catch(() => '')).trim().slice(0, 140);
+            const errMsg = `Errore POST HTTP ${res.status}: ${rawText || res.statusText || 'richiesta rifiutata'}`;
+            if (btBanner) {
+              btBanner.classList.remove('is-warning', 'is-ready');
+              btBanner.classList.add('is-error');
+            }
+            if (btBannerText) btBannerText.textContent = errMsg;
+            showToast(errMsg, 3600);
+          }
+        } catch (err) {
+          const errMsg = `Errore rete POST Cloud: ${err && err.message ? err.message : 'connessione non riuscita'}`;
+          if (btBanner) {
+            btBanner.classList.remove('is-warning', 'is-ready');
+            btBanner.classList.add('is-error');
+          }
+          if (btBannerText) btBannerText.textContent = errMsg;
+          showToast(errMsg, 3600);
+        } finally {
+          btnSendTestCloudSpot.disabled = false;
+        }
       });
     }
 
