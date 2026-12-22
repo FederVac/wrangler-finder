@@ -1,5 +1,5 @@
-const CACHE_NAME = 'jeep-wrangler-shell-v5';
-const TILE_CACHE = 'jeep-wrangler-tiles-v5';
+const CACHE_NAME = 'jeep-wrangler-shell-v6';
+const TILE_CACHE = 'jeep-wrangler-tiles-v6';
 
 const APP_SHELL = [
   './',

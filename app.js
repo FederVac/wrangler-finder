@@ -2590,25 +2590,28 @@
     if (state.userCoords) {
       const meters = haversineMeters(state.userCoords.lat, state.userCoords.lng, current.lat, current.lng);
       const mins = computeWalkingMinutes(meters);
-      walkPart = `${mins} min a piedi`;
+      const hasBadges = Boolean(current.remindAt || current.note);
+      walkPart = hasBadges ? `${mins} min` : `${mins} min a piedi`;
       $('menuUserDistLabel').textContent = `${Math.round(meters)} m`;
     } else {
       $('menuUserDistLabel').textContent = 'Attiva';
     }
 
     const baseSpan = document.createElement('span');
+    baseSpan.className = 'capsule-meta-base';
     baseSpan.textContent = `${current.by} · ${walkPart}`;
     metaEl.appendChild(baseSpan);
 
     if (current.remindAt) {
       const rem = formatReminderStatus(current.remindAt);
       const sep = document.createElement('span');
+      sep.className = 'capsule-meta-sep';
       sep.setAttribute('aria-hidden', 'true');
-      sep.textContent = ' · ';
+      sep.textContent = '·';
       metaEl.appendChild(sep);
 
       const remSpan = document.createElement('span');
-      remSpan.className = `meta-chip meta-rem-${rem.level}`;
+      remSpan.className = `meta-svg-chip meta-rem-${rem.level}`;
       remSpan.appendChild(createMiniSvgIcon('clock'));
       const timeTxt = document.createElement('span');
       timeTxt.textContent = rem.hhmm;
@@ -2618,12 +2621,13 @@
 
     if (current.note) {
       const sep = document.createElement('span');
+      sep.className = 'capsule-meta-sep';
       sep.setAttribute('aria-hidden', 'true');
-      sep.textContent = ' · ';
+      sep.textContent = '·';
       metaEl.appendChild(sep);
 
       const noteChip = document.createElement('span');
-      noteChip.className = 'meta-chip meta-note-chip';
+      noteChip.className = 'meta-svg-chip meta-note-chip';
       noteChip.appendChild(createMiniSvgIcon('note'));
       const noteLabel = document.createElement('span');
       noteLabel.textContent = 'Nota';
