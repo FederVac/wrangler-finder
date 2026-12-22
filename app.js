@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v1.7';
+  const APP_VERSION = 'v1.7.2';
 
   // Immutable storage keys across all app versions (guarantees zero data/server loss on PWA updates!)
   const STORAGE_KEYS = {
@@ -124,8 +124,15 @@
     const rawLat = raw.lat ?? raw.latitude ?? raw.latitudine;
     const rawLng = raw.lng ?? raw.lon ?? raw.longitude ?? raw.longitudine;
 
-    const lat = parseCoordinate(rawLat, 'lat');
-    const lng = parseCoordinate(rawLng, 'lng');
+    let lat = parseCoordinate(rawLat, 'lat');
+    let lng = parseCoordinate(rawLng, 'lng');
+    if ((lat === null || lng === null) && typeof raw.latlong === 'string') {
+      const parts = raw.latlong.split(',');
+      if (parts.length === 2) {
+        if (lat === null) lat = parseCoordinate(parts[0], 'lat');
+        if (lng === null) lng = parseCoordinate(parts[1], 'lng');
+      }
+    }
     if (lat === null || lng === null) return null;
 
     if (Math.abs(lat) < 0.0001 && Math.abs(lng) < 0.0001) return null;
@@ -3100,11 +3107,17 @@
       $('syncStatusPill').textContent = 'Federico & Alice · Memoria locale';
     }
 
+    if (subviewName === 'Bluetooth' || subviewName === 'Share' || subviewName === 'Settings') {
+      renderShareAndBluetoothTools();
+    }
+
     ['History', 'Share', 'Bluetooth', 'Settings'].forEach((name) => {
       const el = $(`menuView${name}`);
       if (el) el.classList.toggle('hidden', name !== subviewName);
     });
   }
+
+  const openMenuSubview = showMenuSubview;
 
   function openMenuSheet(initialSubview = null) {
     if (state.menuDomDirty) {
@@ -3349,10 +3362,18 @@
         info.appendChild(note);
       }
 
+      const actionsWrap = document.createElement('div');
+      actionsWrap.className = 'history-actions';
+
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'history-focus-btn';
       btn.textContent = 'Vedi';
+
+      const restoreBtn = document.createElement('button');
+      restoreBtn.type = 'button';
+      restoreBtn.className = 'history-restore-btn';
+      restoreBtn.textContent = 'Metti qui';
 
       const focusHistoryRecord = () => {
         closeAllSheets();
@@ -3368,23 +3389,248 @@
         showToast(`${rec.by} · ${shortenStreetAddress(rec.address, rec.lat, rec.lng)}`);
       };
 
+      const restoreHistoryRecord = () => {
+        const oldId = rec.id;
+        const nowTs = Date.now();
+        const restored = {
+          id: `spot-${nowTs}`,
+          ts: nowTs,
+          lat: rec.lat,
+          lng: rec.lng,
+          rawLat: rec.rawLat ?? rec.lat,
+          rawLng: rec.rawLng ?? rec.lng,
+          accuracy: rec.accuracy ?? 5,
+          heading: typeof rec.heading === 'number' ? rec.heading : null,
+          address: rec.address || '',
+          note: rec.note || '',
+          by: rec.by || state.profile,
+          source: rec.source || 'manual',
+          modo: rec.modo || rec.source || 'manual',
+          refined: true,
+          snapChecked: true,
+          snappedMeters: 0,
+          remindAt: null,
+          remindReason: '',
+        };
+
+        state.records = [restored, ...state.records.filter((r) => r.id !== oldId)].slice(0, 20);
+        state.menuDomDirty = true;
+
+        if (state.mode === 'firebase') {
+          try {
+            localStorage.setItem(STORAGE_KEYS.LAST_CACHE, JSON.stringify(state.records));
+          } catch {
+            // Ignore quota errors
+          }
+        } else {
+          persistDemoRecords();
+        }
+
+        const hasValidFirebase =
+          state.mode === 'firebase' &&
+          Boolean(state.config.dbUrl) &&
+          Boolean(state.config.roomKey) &&
+          !/esempio/i.test(state.config.dbUrl) &&
+          !/esempio/i.test(state.config.roomKey);
+
+        if (hasValidFirebase) {
+          (async () => {
+            try {
+              const payload = {
+                lat: restored.lat,
+                lng: restored.lng,
+                rawLat: restored.rawLat,
+                rawLng: restored.rawLng,
+                accuracy: restored.accuracy,
+                snappedMeters: 0,
+                snapChecked: true,
+                modo: restored.modo,
+                refined: true,
+                heading: restored.heading,
+                by: restored.by,
+                source: restored.source,
+                ts: { '.sv': 'timestamp' },
+                clientTs: restored.ts,
+                address: restored.address,
+                note: restored.note,
+              };
+              const res = await fetchWithTimeout(
+                getFirebaseCollectionUrl(),
+                {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(payload),
+                },
+                4500
+              );
+              if (res.ok) {
+                const created = await res.json().catch(() => null);
+                if (created && created.name) {
+                  restored.id = String(created.name);
+                  try {
+                    localStorage.setItem(STORAGE_KEYS.LAST_CACHE, JSON.stringify(state.records));
+                  } catch {
+                    // Ignore quota errors
+                  }
+                }
+              }
+            } catch {
+              // Keep restored local cache if offline
+            }
+
+            if (oldId) {
+              fetchWithTimeout(getFirebaseRecordUrl(oldId), { method: 'DELETE' }, 3500).catch(() => {});
+            }
+          })();
+        }
+
+        closeAllSheets();
+        renderUI(false);
+        triggerJeepFeedback('lock');
+        flyToJeep(false);
+        showToast('Wrangler riportato in ' + shortenStreetAddress(rec.address, rec.lat, rec.lng));
+      };
+
       li.addEventListener('click', focusHistoryRecord);
       btn.addEventListener('click', (ev) => {
         ev.stopPropagation();
         focusHistoryRecord();
       });
+      restoreBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        vibrateSafe(14);
+        restoreHistoryRecord();
+      });
 
-      li.append(info, btn);
+      actionsWrap.append(btn, restoreBtn);
+      li.append(info, actionsWrap);
       listEl.appendChild(li);
     });
   }
 
+  function buildMacroDroidExportJson(endpointUrl, driverName) {
+    const safeDriver = driverName === 'Alice' ? 'Alice' : 'Federico';
+    const bodyText = [
+      '{',
+      '  "lat": "{last_loc_lat}",',
+      '  "lng": "{last_loc_long}",',
+      '  "latlong": "{last_loc_latlong}",',
+      '  "acc": "{last_loc_accuracy}",',
+      `  "by": "${safeDriver}",`,
+      '  "source": "bluetooth"',
+      '}',
+    ].join('\n');
+
+    const payload = {
+      macroExportVersion: 1,
+      macro: {
+        m_GUID: '__RAW_LONG_-5882885240663796101__',
+        m_name: 'Parcheggio Jeep Wrangler',
+        m_description: 'Salva automaticamente il parcheggio della Jeep Wrangler Sahara alla disconnessione Bluetooth',
+        m_descriptionOpen: true,
+        m_category: 'Auto',
+        m_enabled: true,
+        m_excludeLog: false,
+        m_headingColor: 0,
+        m_isOrCondition: false,
+        localVariables: [],
+        m_constraintList: [],
+        m_triggerList: [
+          {
+            m_classType: 'BluetoothTrigger',
+            m_btState: 3,
+            m_anyDevice: false,
+            m_deviceName: 'Seleziona Bluetooth Jeep',
+            m_deviceAlias: 'Seleziona Bluetooth Jeep',
+            m_deviceAddress: '00:00:00:00:00:00',
+            m_SIGUID: '__RAW_LONG_-4882885240663796192__',
+            m_constraintList: [],
+            m_isDisabled: false,
+            m_isOrCondition: false,
+          },
+        ],
+        m_actionList: [
+          {
+            m_classType: 'ForceLocationUpdateAction',
+            blockNextAction: true,
+            timeoutSeconds: 15,
+            m_SIGUID: '__RAW_LONG_-1400000000000000006__',
+            m_constraintList: [],
+            m_isDisabled: false,
+            m_isOrCondition: false,
+          },
+          {
+            m_classType: 'HttpRequestAction',
+            m_SIGUID: '__RAW_LONG_-1400000000000000007__',
+            m_constraintList: [],
+            m_isDisabled: false,
+            m_isOrCondition: false,
+            requestConfig: {
+              allowAnyCertificate: false,
+              basicAuthEnabled: false,
+              basicAuthPassword: '',
+              basicAuthUsername: '',
+              blockNextAction: true,
+              contentBodyFileDisplayName: '',
+              contentBodyFileUri: '',
+              contentBodySource: 0,
+              contentBodyText: bodyText,
+              contentType: 'application/json',
+              followRedirects: true,
+              headerParams: [],
+              queryParams: [],
+              requestTimeOutSeconds: 20,
+              requestType: 1,
+              responseVariableName: '',
+              returnCodeVariableName: '',
+              saveResponseFileName: '',
+              saveResponseFolderPathDisplayName: '',
+              saveResponseFolderPathUri: '',
+              saveResponseType: 0,
+              saveReturnCodeToVariable: false,
+              saveReturnHeadersToVariable: false,
+              urlToOpen: endpointUrl,
+            },
+          },
+        ],
+      },
+    };
+
+    return JSON.stringify(payload, null, 2).replace(/"__RAW_LONG_(-?\d+)__"/g, '$1');
+  }
+
   function renderShareAndBluetoothTools() {
-    const hasRealConfig = state.mode === 'firebase' && state.config.dbUrl && state.config.roomKey;
+    const hasRealConfig =
+      state.mode === 'firebase' &&
+      Boolean(state.config.dbUrl) &&
+      Boolean(state.config.roomKey) &&
+      !/esempio/i.test(state.config.dbUrl) &&
+      !/esempio/i.test(state.config.roomKey);
     const sampleDbUrl = hasRealConfig
       ? state.config.dbUrl
       : 'https://jeep-fede-alice-default-rtdb.europe-west1.firebasedatabase.app';
     const sampleKey = hasRealConfig ? state.config.roomKey : 'jeep-sahara-esempio1234';
+
+    const btBanner = $('btCloudStatusBanner');
+    const btBannerText = $('btCloudBannerText');
+    const btnOpenSetup = $('btnBtOpenFirebaseSetup');
+    const btnTestCloud = $('btnTestCloudBluetooth');
+    if (btBanner && btBannerText) {
+      btBanner.classList.remove('is-warning', 'is-ready', 'is-ok', 'is-connected', 'is-error');
+      if (hasRealConfig) {
+        btBanner.classList.add('is-ready');
+        btBannerText.textContent =
+          'Server Firebase collegato e attivo. Puoi scaricare la macro pronta qui sotto o testare il Cloud.';
+        if (btnOpenSetup) btnOpenSetup.classList.add('hidden');
+        if (btnTestCloud) btnTestCloud.classList.remove('hidden');
+      } else {
+        btBanner.classList.add('is-warning');
+        btBannerText.textContent =
+          'Attenzione: sei ancora in modalità Locale (nessun server Firebase collegato). Configura prima "Sincronizzazione Cloud" nel menu, altrimenti MacroDroid darà errore!';
+        if (btnOpenSetup) btnOpenSetup.classList.remove('hidden');
+        if (btnTestCloud) btnTestCloud.classList.add('hidden');
+      }
+    }
 
     const baseAppUrl = `${window.location.origin}${window.location.pathname}`;
     const token = encodeMagicConfig(
@@ -3397,13 +3643,18 @@
     $('btEndpointOutput').value = postEndpoint;
 
     const isIos = state.btOsTab === 'ios';
+    const activeDriver = state.profile === 'Alice' ? 'Alice' : 'Federico';
     $('btnBtAlice').classList.toggle('is-active', isIos);
     $('btnBtFederico').classList.toggle('is-active', !isIos);
     $('btStepsIos').classList.toggle('hidden', !isIos);
     $('btStepsAndroid').classList.toggle('hidden', isIos);
+    const androidQuickWrap = $('btAndroidQuickWrap');
+    if (androidQuickWrap) androidQuickWrap.classList.toggle('hidden', isIos);
 
+    const payloadEl = $('btPayloadOutput');
     if (isIos) {
-      $('btPayloadOutput').value = JSON.stringify(
+      payloadEl.rows = 6;
+      payloadEl.value = JSON.stringify(
         {
           lat: '[Latitudine Posizione Attuale]',
           lng: '[Longitudine Posizione Attuale]',
@@ -3416,18 +3667,17 @@
         2
       );
     } else {
-      $('btPayloadOutput').value = JSON.stringify(
-        {
-          lat: '[last_loc_lat]',
-          lng: '[last_loc_long]',
-          acc: '[last_loc_accuracy_horizontal]',
-          by: 'Federico',
-          source: 'bluetooth',
-          ts: { '.sv': 'timestamp' },
-        },
-        null,
-        2
-      );
+      payloadEl.rows = 8;
+      payloadEl.value = [
+        '{',
+        '  "lat": "{last_loc_lat}",',
+        '  "lng": "{last_loc_long}",',
+        '  "latlong": "{last_loc_latlong}",',
+        '  "acc": "{last_loc_accuracy}",',
+        `  "by": "${activeDriver}",`,
+        '  "source": "bluetooth"',
+        '}',
+      ].join('\n');
     }
 
     $('settingsDbUrl').value = state.config.dbUrl || '';
@@ -4881,6 +5131,102 @@
       });
     });
 
+    const btnBtOpenFirebaseSetup = $('btnBtOpenFirebaseSetup');
+    if (btnBtOpenFirebaseSetup) {
+      btnBtOpenFirebaseSetup.addEventListener('click', () => {
+        openMenuSubview('Settings');
+      });
+    }
+
+    const btnTestCloudBluetooth = $('btnTestCloudBluetooth');
+    if (btnTestCloudBluetooth) {
+      btnTestCloudBluetooth.addEventListener('click', async () => {
+        const hasRealFirebase =
+          state.mode === 'firebase' &&
+          Boolean(state.config.dbUrl) &&
+          Boolean(state.config.roomKey) &&
+          !/esempio/i.test(state.config.dbUrl) &&
+          !/esempio/i.test(state.config.roomKey);
+
+        const btBanner = $('btCloudStatusBanner');
+        const btBannerText = $('btCloudBannerText');
+
+        if (!hasRealFirebase) {
+          showToast('Configura prima il server Firebase nel menu!', 2600);
+          return;
+        }
+
+        const testUrl = `${state.config.dbUrl}/stanze/${encodeURIComponent(state.config.roomKey)}/parcheggi.json?shallow=true`;
+        btnTestCloudBluetooth.disabled = true;
+        if (btBannerText) btBannerText.textContent = 'Verifica connessione Firebase in corso…';
+
+        try {
+          const res = await fetchWithTimeout(testUrl, { method: 'GET' }, 5000);
+          if (res.ok) {
+            const okMsg = 'HTTP 200 OK — Firebase raggiungibile e permessi validi!';
+            if (btBanner) {
+              btBanner.classList.remove('is-warning', 'is-error');
+              btBanner.classList.add('is-ready');
+            }
+            if (btBannerText) btBannerText.textContent = okMsg;
+            vibrateSafe(12);
+            showToast(okMsg, 2800);
+          } else {
+            const rawText = (await res.text().catch(() => '')).trim().slice(0, 140);
+            const errMsg = `Errore HTTP ${res.status}: ${rawText || res.statusText || 'richiesta rifiutata'}`;
+            if (btBanner) {
+              btBanner.classList.remove('is-warning', 'is-ready');
+              btBanner.classList.add('is-error');
+            }
+            if (btBannerText) btBannerText.textContent = errMsg;
+            showToast(errMsg, 3400);
+          }
+        } catch (err) {
+          const errMsg = `Errore rete Firebase: ${err && err.message ? err.message : 'connessione non riuscita'}`;
+          if (btBanner) {
+            btBanner.classList.remove('is-warning', 'is-ready');
+            btBanner.classList.add('is-error');
+          }
+          if (btBannerText) btBannerText.textContent = errMsg;
+          showToast(errMsg, 3400);
+        } finally {
+          btnTestCloudBluetooth.disabled = false;
+        }
+      });
+    }
+
+    const btnDownloadMacro = $('btnDownloadMacroDroid');
+    if (btnDownloadMacro) {
+      btnDownloadMacro.addEventListener('click', () => {
+        const hasRealFirebase =
+          state.mode === 'firebase' &&
+          Boolean(state.config.dbUrl) &&
+          Boolean(state.config.roomKey) &&
+          !/esempio/i.test(state.config.dbUrl) &&
+          !/esempio/i.test(state.config.roomKey);
+
+        if (!hasRealFirebase) {
+          showToast('Configura prima il server Firebase o apri il link condiviso prima di scaricare la macro!', 3000);
+          return;
+        }
+
+        const endpointUrl = `${state.config.dbUrl}/stanze/${encodeURIComponent(state.config.roomKey)}/parcheggi.json`;
+        const driverName = state.profile === 'Alice' ? 'Alice' : 'Federico';
+        const macroContent = buildMacroDroidExportJson(endpointUrl, driverName);
+        const blob = new Blob([macroContent], { type: 'application/octet-stream' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'Parcheggio-Jeep.macro';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        vibrateSafe(12);
+        showToast('Parcheggio-Jeep.macro pronta! Aprila con MacroDroid.', 2600);
+      });
+    }
+
     $('btnSimulateBluetooth').addEventListener('click', async () => {
       const isIos = state.btOsTab === 'ios';
       const base = state.records[0] || { lat: 44.49442, lng: 11.33695 };
@@ -5108,6 +5454,7 @@
     parseCoordinate,
     parseAccuracy,
     normalizeParkingRecord,
+    buildMacroDroidExportJson,
     fuseGnssSamples,
     computeMaxSnapMeters,
     snapSpotToRoad,

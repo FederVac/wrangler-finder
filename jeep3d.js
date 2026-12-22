@@ -453,7 +453,7 @@
       });
     };
 
-    loadGlbParsed(THREE, './user-fede.glb')
+    loadGlbParsed(THREE, './user-fede.glb?v=13')
       .then((parsed) => {
         populateCharacterGroup(fedeGroup, parsed);
         fedeLoaded = true;
@@ -462,7 +462,7 @@
       })
       .catch(() => {});
 
-    loadGlbParsed(THREE, './user-alice.glb')
+    loadGlbParsed(THREE, './user-alice.glb?v=13')
       .then((parsed) => {
         populateCharacterGroup(aliceGroup, parsed);
         aliceLoaded = true;
@@ -635,8 +635,8 @@
 
     const hazardMeshes = [];
 
-    // 3. Load Sculta fused & smoothed ./wrangler-sahara.glb
-    loadGlbParsed(THREE, './wrangler-sahara.glb')
+    // 3. Load Sculta fused & smoothed ./wrangler-sahara.glb?v=13
+    loadGlbParsed(THREE, './wrangler-sahara.glb?v=13')
       .then((parsed) => {
         if (fallbackShell.parent) fallbackShell.parent.remove(fallbackShell);
         const nodeMatMap = {
@@ -1324,8 +1324,8 @@
     fbNeedle.position.set(0, 0.36, -0.18);
     arrowFloatGroup.add(fbNeedle);
 
-    // Load Sculta fused & smoothed ./compass-3d.glb
-    loadGlbParsed(THREE, './compass-3d.glb')
+    // Load Sculta fused & smoothed ./compass-3d.glb?v=13
+    loadGlbParsed(THREE, './compass-3d.glb?v=13')
     .then((parsed) => {
       caseGroup.clear();
       arrowFloatGroup.clear();

@@ -20,7 +20,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
 
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=13">
 </head>
 <body>
   <main class="diorama-viewport" id="appShell" aria-label="Mappa Jeep Wrangler Sahara">
@@ -414,7 +414,7 @@
             </svg>
           </span>
           <span class="menu-row-label">Aggiornamento app</span>
-          <span class="menu-row-value" id="menuAppVersionLabel">v1.7</span>
+          <span class="menu-row-value" id="menuAppVersionLabel">v1.7.2</span>
         </button>
       </div>
 
@@ -440,6 +440,20 @@
 
       <!-- Subview 3: Bluetooth Auto-Save (iPhone Shortcuts + Android MacroDroid) -->
       <div id="menuViewBluetooth" class="menu-subview hidden">
+        <div id="btCloudStatusBanner" class="bt-cloud-banner is-warning" role="status" aria-live="polite">
+          <p class="bt-cloud-banner-text" id="btCloudBannerText">
+            Attenzione: sei ancora in modalità Locale (nessun server Firebase collegato). Configura prima &ldquo;Server Firebase&rdquo; nel menu, altrimenti MacroDroid darà errore!
+          </p>
+          <div class="bt-cloud-banner-actions">
+            <button type="button" class="bt-cloud-action-btn" id="btnBtOpenFirebaseSetup">
+              Configura Server Firebase
+            </button>
+            <button type="button" class="bt-cloud-action-btn hidden" id="btnTestCloudBluetooth">
+              Testa invio Cloud
+            </button>
+          </div>
+        </div>
+
         <div class="os-switcher" role="group" aria-label="Sistema operativo">
           <button type="button" class="os-btn is-active" id="btnBtAlice" data-btos="ios">Alice · iPhone</button>
           <button type="button" class="os-btn" id="btnBtFederico" data-btos="android">Federico · Android</button>
@@ -467,10 +481,17 @@
           <li>Aggiungi <strong>Ottieni contenuto di URL</strong> (Metodo <code>POST</code>, JSON) con <code>lat</code>, <code>lng</code>, <code>acc</code>, <code>by: "Alice"</code> e <code>source: "bluetooth"</code> (virgola italiana supportata; l'app aggancia poi da sola via e orientamento).</li>
         </ol>
 
+        <div id="btAndroidQuickWrap" class="hidden">
+          <button type="button" class="sheet-primary-btn btn-full" id="btnDownloadMacroDroid">
+            Scarica macro pronta (.macro)
+          </button>
+        </div>
+
         <ol class="steps-list hidden" id="btStepsAndroid">
-          <li>In <strong>MacroDroid</strong> &rarr; Trigger <em>Dispositivo Bluetooth disconnesso</em> (Jeep).</li>
-          <li>Aggiungi prima <strong>Forza aggiornamento posizione</strong> impostando <strong>Alta precisione (GPS)</strong>.</li>
-          <li>Aggiungi <strong>Richiesta HTTP POST</strong> (<code>application/json</code>) con l'indirizzo e i dati qui sopra (l'app calcola poi da sola via e angolo strada).</li>
+          <li><strong>1 tap automatico</strong>: tocca <strong>Scarica macro pronta (.macro)</strong> qui sopra, aprila in <strong>MacroDroid</strong> e scegli il Bluetooth della Jeep nell'attivatore!</li>
+          <li><em>Oppure a mano</em>: Attivatore &rarr; <strong>Dispositivo Bluetooth disconnesso</strong> (scegli il vivavoce Jeep).</li>
+          <li>Azione 1 &rarr; <strong>Forza aggiornamento posizione</strong> (spunta <em>Blocca azioni successive fino al completamento</em>).</li>
+          <li>Azione 2 &rarr; <strong>Richiesta HTTP</strong>: metodo <code>POST</code>, incolla l'URL completo fino a <code>/parcheggi.json</code>, poi apri la <strong>4ª linguetta in alto <code>Corpo contenuto</code></strong>, imposta <code>Origine: Testo</code>, <code>Tipo contenuto: application/json</code> e incolla la riga JSON qui sopra.</li>
         </ol>
 
         <button type="button" class="sheet-secondary-btn btn-full" id="btnSimulateBluetooth">
@@ -625,7 +646,7 @@
   <!-- Non-blocking deferred scripts: UI capsule paints first, WebGL boots immediately after -->
   <script defer src="./maplibre-gl.js"></script>
   <script defer src="./three.min.js"></script>
-  <script defer src="./jeep3d.js"></script>
-  <script defer src="./app.js"></script>
+  <script defer src="./jeep3d.js?v=13"></script>
+  <script defer src="./app.js?v=13"></script>
 </body>
 </html>

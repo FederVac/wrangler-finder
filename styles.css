@@ -1458,24 +1458,104 @@ textarea {
   color: var(--ink-secondary);
 }
 
-.history-focus-btn {
+.history-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.history-focus-btn,
+.history-restore-btn {
   min-height: 40px;
-  padding: 8px 14px;
+  padding: 8px 12px;
   border-radius: 999px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg-recessed);
-  color: var(--ink-primary);
   font-family: inherit;
-  font-size: 0.81rem;
+  font-size: 0.8rem;
   font-weight: 600;
   flex-shrink: 0;
   transition: transform 90ms var(--ease-out-expo), background-color 80ms ease;
+}
+
+.history-focus-btn {
+  border: 1px solid var(--border-strong);
+  background: var(--bg-recessed);
+  color: var(--ink-primary);
 }
 
 .history-focus-btn:active,
 .history-focus-btn.is-pressed {
   transform: scale(0.93);
   background: var(--bg-recessed-active);
+}
+
+.history-restore-btn {
+  border: 0;
+  background: var(--accent-jeep);
+  color: var(--accent-on-jeep);
+  font-weight: 700;
+}
+
+.history-restore-btn:active,
+.history-restore-btn.is-pressed {
+  transform: scale(0.93);
+  filter: brightness(0.92);
+}
+
+.bt-cloud-banner {
+  padding: 11px 13px;
+  border-radius: 14px;
+  border: 1px solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bt-cloud-banner.is-warning {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+.bt-cloud-banner.is-ready {
+  background: rgba(16, 185, 129, 0.13);
+  border-color: rgba(16, 185, 129, 0.42);
+}
+
+.bt-cloud-banner.is-error {
+  background: rgba(239, 68, 68, 0.15);
+  border-color: rgba(239, 68, 68, 0.5);
+}
+
+.bt-cloud-banner-text {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.42;
+  color: var(--ink-primary);
+  font-weight: 500;
+}
+
+.bt-cloud-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bt-cloud-action-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-recessed);
+  color: var(--ink-primary);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  transition: transform 80ms ease;
+}
+
+.bt-cloud-action-btn:active,
+.bt-cloud-action-btn.is-pressed {
+  transform: scale(0.95);
 }
 
 .os-switcher {

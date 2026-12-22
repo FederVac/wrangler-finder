@@ -1,6 +1,6 @@
-const APP_VERSION = '1.7.0';
-const CACHE_NAME = 'wrangler-shell-v11';
-const TILE_CACHE = 'wrangler-tiles-v11';
+const APP_VERSION = '1.7.2';
+const CACHE_NAME = 'wrangler-shell-v13';
+const TILE_CACHE = 'wrangler-tiles-v13';
 
 const APP_SHELL = [
   './',
@@ -36,11 +36,14 @@ const IMMUTABLE_ASSETS = new Set([
   '/favicon-32.png'
 ]);
 
-// Controlled OTA update: precache shell on install WITHOUT blind skipWaiting() so an active
-// Home-screen session never swaps files mid-save; activates cleanly when user taps [Aggiorna].
+// Controlled OTA update: precache shell on install bypassing browser HTTP disk cache (cache: 'reload')
+// WITHOUT blind skipWaiting() so an active Home-screen session never swaps files mid-save;
+// activates cleanly when user taps [Aggiorna].
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL))
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.addAll(APP_SHELL.map((url) => new Request(url, { cache: 'reload' })))
+    )
   );
 });
 
@@ -121,13 +124,13 @@ self.addEventListener('fetch', (event) => {
       url.pathname.endsWith('.glb') ||
       Array.from(IMMUTABLE_ASSETS).some((suffix) => url.pathname.endsWith(suffix));
 
-    // Versioned cache-first (scoped to CACHE_NAME) for static WebGL runtimes, Sculta .glb models & icons (0ms warm load!)
+    // Versioned cache-first (scoped to CACHE_NAME, ignoreSearch for ?v=13) for WebGL runtimes, Sculta .glb models & icons
     if (isImmutable) {
       event.respondWith(
         caches.open(CACHE_NAME).then(async (cache) => {
-          const cached = await cache.match(request);
+          const cached = await cache.match(request, { ignoreSearch: true });
           if (cached) return cached;
-          const response = await fetch(request);
+          const response = await fetch(new Request(request, { cache: 'reload' }));
           if (response && response.ok) {
             cache.put(request, response.clone());
           }
@@ -137,19 +140,23 @@ self.addEventListener('fetch', (event) => {
       return;
     }
 
-    // Network-first with 3000ms timeout for core shell files (index.html, app.js, jeep3d.js, styles.css, manifest)
+    // Network-first with cache: 'no-cache' (bypasses Chrome 10-min GitHub Pages max-age) & 3500ms timeout for core shell files
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
         try {
-          const response = await fetchWithTimeout(request, 3000);
+          const response = await fetchWithTimeout(new Request(request, { cache: 'no-cache' }), 3500);
           if (response && response.ok) {
             cache.put(request, response.clone());
           }
           return response;
         } catch {
-          const cached = await cache.match(request);
+          const cached =
+            (await cache.match(request, { ignoreSearch: true })) ||
+            (await caches.match(request, { ignoreSearch: true }));
           if (cached) return cached;
-          return request.mode === 'navigate' ? cache.match('./index.html') : Response.error();
+          return request.mode === 'navigate'
+            ? caches.match('./index.html', { ignoreSearch: true })
+            : Response.error();
         }
       })
     );
