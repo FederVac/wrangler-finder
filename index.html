@@ -90,11 +90,12 @@
         type="button"
         class="orb-btn orb-44"
         id="btnOpenRadar"
-        aria-label="Apri Radar Bussola di precisione"
+        aria-label="Apri Bussola 3D di precisione"
       >
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="9"/>
-          <polygon points="16.2 7.8 13.7 13.7 7.8 16.2 10.3 10.3 16.2 7.8" fill="#FF5500" stroke="#FF5500" stroke-width="1.1"/>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2.8 11v2.5c0 3.3 4.1 6 9.2 6s9.2-2.7 9.2-6V11" opacity="0.68"/>
+          <ellipse cx="12" cy="11" rx="9.2" ry="6"/>
+          <polygon points="16.1 8.1 13.5 12.7 7.9 14.1 10.5 9.5 16.1 8.1" fill="#FF5500" stroke="#FF5500" stroke-width="1"/>
         </svg>
       </button>
     </div>
@@ -135,6 +136,15 @@
     <div class="undo-park-toast hidden" id="undoParkToast" role="status" aria-live="polite">
       <span class="undo-toast-label" id="undoParkLabel">Parcheggio salvato</span>
       <button type="button" class="undo-toast-btn" id="btnUndoPark">Annulla</button>
+    </div>
+
+    <!-- Controlled OTA PWA Update Pill ("Nuova versione pronta · [Aggiorna]") -->
+    <div class="pwa-update-toast hidden" id="pwaUpdateToast" role="status" aria-live="polite">
+      <span class="pwa-update-info">
+        <span class="pwa-update-dot" aria-hidden="true"></span>
+        <span class="pwa-update-label" id="pwaUpdateLabel">Nuova versione pronta</span>
+      </span>
+      <button type="button" class="pwa-update-btn" id="btnAcceptPwaUpdate">Aggiorna</button>
     </div>
 
     <!-- Bottom Obsidian Capsule -->
@@ -393,6 +403,19 @@
           <span class="menu-row-label">Sincronizzazione Cloud</span>
           <span class="menu-row-value" id="menuFirebaseState">Locale</span>
         </button>
+
+        <button type="button" class="menu-row" id="btnCheckAppUpdate">
+          <span class="menu-row-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 0 0-15.5-6.36L3 8"/>
+              <path d="M3 3v5h5"/>
+              <path d="M3 12a9 9 0 0 0 15.5 6.36L21 16"/>
+              <path d="M16 16h5v5"/>
+            </svg>
+          </span>
+          <span class="menu-row-label">Aggiornamento app</span>
+          <span class="menu-row-value" id="menuAppVersionLabel">v1.5</span>
+        </button>
       </div>
 
       <!-- Subview 1: History -->
@@ -533,71 +556,15 @@
 
     <div class="radar-stage">
       <div class="radar-dial-wrap">
-        <svg class="radar-svg" viewBox="0 0 320 320" width="304" height="304" aria-hidden="true">
-          <defs>
-            <radialGradient id="radarCenterGlow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stop-color="#FF5500" stop-opacity="0.26"/>
-              <stop offset="65%" stop-color="#FF5500" stop-opacity="0.05"/>
-              <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
-            </radialGradient>
-            <linearGradient id="radarArrowGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#FF9A52"/>
-              <stop offset="40%" stop-color="#FF5500"/>
-              <stop offset="100%" stop-color="#D94400"/>
-            </linearGradient>
-          </defs>
-
-          <circle cx="160" cy="160" r="148" fill="url(#radarCenterGlow)"/>
-          <circle cx="160" cy="160" r="146" fill="none" stroke="rgba(255,255,255,0.13)" stroke-width="1.2"/>
-          <circle cx="160" cy="160" r="106" fill="none" stroke="rgba(255,85,0,0.2)" stroke-width="1" stroke-dasharray="3 6"/>
-          <circle cx="160" cy="160" r="66" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
-
-          <!-- 12-o'clock Lubber Triangle -->
-          <polygon points="160,4 154,15 166,15" fill="#FF5500"/>
-
-          <!-- Rotating 360° Compass Dial (cardinals counter-rotated in JS so N/E/S/O stay upright & never touch target pip) -->
-          <g id="radarCompassDial" transform="rotate(0 160 160)">
-            <g id="radarDialTicks"></g>
-            <text id="dialCardN" x="160" y="48" text-anchor="middle" dominant-baseline="central" class="dial-cardinal dial-north">N</text>
-            <text id="dialCardE" x="272" y="160" text-anchor="middle" dominant-baseline="central" class="dial-cardinal">E</text>
-            <text id="dialCardS" x="160" y="272" text-anchor="middle" dominant-baseline="central" class="dial-cardinal">S</text>
-            <text id="dialCardO" x="48" y="160" text-anchor="middle" dominant-baseline="central" class="dial-cardinal">O</text>
-
-            <g id="radarTargetPip" transform="rotate(0 160 160)">
-              <circle cx="160" cy="20" r="5.5" fill="#FF5500" stroke="#FFF7ED" stroke-width="2"/>
-            </g>
-          </g>
-
-          <!-- Directional Precision Arrow -->
-          <g id="radarArrowGroup" transform="rotate(0 160 160)">
-            <circle cx="160" cy="160" r="88" fill="none" stroke="#FF5500" stroke-width="2.2" stroke-opacity="0.3" class="radar-lock-ring"/>
-            <path
-              d="M160 50 L195 143 L172 133 L172 214 C172 220 167 224 160 224 C153 224 148 220 148 214 L148 133 L125 143 Z"
-              fill="url(#radarArrowGrad)"
-              stroke="#FFF7ED"
-              stroke-width="2"
-              stroke-linejoin="round"
-            />
-            <path d="M160 63 L160 212" stroke="#FFF7ED" stroke-opacity="0.4" stroke-width="1.8" stroke-linecap="round"/>
-            <circle cx="160" cy="160" r="7.5" fill="#050608" stroke="#FFF7ED" stroke-width="2.4"/>
-          </g>
-
-          <!-- Arrived <=10m Wrangler 7-Slot Emblem -->
-          <g id="radarHereBadge" class="hidden">
-            <circle cx="160" cy="160" r="56" fill="#FF5500" stroke="#FFF7ED" stroke-width="3"/>
-            <circle cx="128" cy="160" r="8.5" fill="#FFF7ED" stroke="#050608" stroke-width="2.2"/>
-            <circle cx="192" cy="160" r="8.5" fill="#FFF7ED" stroke="#050608" stroke-width="2.2"/>
-            <g fill="#050608">
-              <rect x="142" y="143" width="3.5" height="34" rx="1.7"/>
-              <rect x="147.6" y="143" width="3.5" height="34" rx="1.7"/>
-              <rect x="153.2" y="143" width="3.5" height="34" rx="1.7"/>
-              <rect x="158.8" y="143" width="3.5" height="34" rx="1.7"/>
-              <rect x="164.4" y="143" width="3.5" height="34" rx="1.7"/>
-              <rect x="170.0" y="143" width="3.5" height="34" rx="1.7"/>
-              <rect x="175.6" y="143" width="3.5" height="34" rx="1.7"/>
-            </g>
-          </g>
-        </svg>
+        <div class="radar-3d-stage" id="radar3dStage">
+          <canvas class="radar-compass-canvas" id="radarCompassCanvas" width="320" height="284" aria-hidden="true"></canvas>
+          <div class="radar-cardinals-layer" id="radarCardinalsLayer" aria-hidden="true">
+            <span class="radar-card-pill is-north" id="dialCardN">N</span>
+            <span class="radar-card-pill" id="dialCardE">E</span>
+            <span class="radar-card-pill" id="dialCardS">S</span>
+            <span class="radar-card-pill" id="dialCardO">O</span>
+          </div>
+        </div>
       </div>
 
       <div class="radar-readout">

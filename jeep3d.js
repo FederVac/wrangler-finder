@@ -407,11 +407,11 @@
         roughness: 0.46,
         metalness: 0.58,
       }),
-      // Authentic Sahara matte anthracite black Freedom Hardtop (never chocolate-brown!)
-      hardtopBlack: new THREE.MeshStandardMaterial({
-        color: 0x111317,
-        roughness: 0.68,
-        metalness: 0.05,
+      // Sculpted matte anthracite seam & gasket material for Body-Color Sahara Freedom Hardtop
+      hardtopSeam: new THREE.MeshStandardMaterial({
+        color: 0x11141b,
+        roughness: 0.72,
+        metalness: 0.08,
       }),
       blackTrim: new THREE.MeshStandardMaterial({
         color: 0x0d1015,
@@ -691,33 +691,97 @@
     windshieldGroup.add(wsFrame, wsGlass);
     sprungBody.add(windshieldGroup);
 
-    // Matte-Black 3-Piece Freedom Hardtop Cabin (contrasts crisply with Punk'n Orange body & flares)
+    // Body-Color Punk'n Metallic Orange 3-Piece Sahara Freedom Hardtop
     const hardtop = new THREE.Mesh(
       createBeveledPanel(THREE, 1.62, 0.64, 2.74, 0.045),
-      materials.hardtopBlack
+      materials.punknPaint
     );
     hardtop.position.set(0, 1.54, 0.76);
     sprungBody.add(hardtop);
 
-    [-0.44, -0.15, 0.15, 0.44].forEach((rx) => {
-      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.022, 2.32), materials.blackTrim);
-      rib.position.set(rx, 1.865, 0.78);
+    // Matte anthracite rain gutters (drip rails) framing the left & right edges of the orange roof
+    [-0.795, 0.795].forEach((gx) => {
+      const gutter = new THREE.Mesh(
+        new THREE.BoxGeometry(0.036, 0.026, 2.66),
+        materials.hardtopSeam
+      );
+      gutter.position.set(gx, 1.856, 0.76);
+      sprungBody.add(gutter);
+    });
+
+    // Freedom Top Panel Seams (front windshield header seal + B-pillar cross channel + T-split center seam)
+    const headerSeal = new THREE.Mesh(
+      new THREE.BoxGeometry(1.54, 0.02, 0.032),
+      materials.hardtopSeam
+    );
+    headerSeal.position.set(0, 1.862, -0.58);
+
+    const freedomCrossSeam = new THREE.Mesh(
+      new THREE.BoxGeometry(1.56, 0.022, 0.03),
+      materials.hardtopSeam
+    );
+    freedomCrossSeam.position.set(0, 1.864, 0.34);
+
+    const freedomCenterSeam = new THREE.Mesh(
+      new THREE.BoxGeometry(0.03, 0.024, 0.92),
+      materials.hardtopSeam
+    );
+    freedomCenterSeam.position.set(0, 1.865, -0.12);
+    sprungBody.add(headerSeal, freedomCrossSeam, freedomCenterSeam);
+
+    // Body-color sculpted longitudinal roof ribs over the rear cabin shell (behind Freedom Panels)
+    [-0.46, -0.16, 0.16, 0.46].forEach((rx) => {
+      const rib = new THREE.Mesh(
+        createBeveledPanel(THREE, 0.068, 0.024, 1.58, 0.008),
+        materials.punknPaint
+      );
+      rib.position.set(rx, 1.868, 1.22);
       sprungBody.add(rib);
     });
 
-    [-0.818, 0.818].forEach((sx) => {
-      const wFront = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.44, 0.76), materials.smokedGlass);
-      wFront.position.set(sx, 1.53, -0.12);
-      const wMid = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.44, 0.72), materials.smokedGlass);
-      wMid.position.set(sx, 1.53, 0.76);
-      const wRear = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.44, 0.68), materials.smokedGlass);
-      wRear.position.set(sx, 1.53, 1.58);
-      sprungBody.add(wFront, wMid, wRear);
+    // Deep smoked side windows with crisp dark rubber weatherstrip bezels against the orange pillars
+    [-0.816, 0.816].forEach((sx) => {
+      const sign = sx < 0 ? -1 : 1;
+      [
+        { z: -0.12, len: 0.76 },
+        { z: 0.76, len: 0.72 },
+        { z: 1.58, len: 0.68 },
+      ].forEach(({ z, len }) => {
+        const bezel = new THREE.Mesh(
+          new THREE.BoxGeometry(0.018, 0.47, len + 0.05),
+          materials.hardtopSeam
+        );
+        bezel.position.set(sx, 1.53, z);
+        const glass = new THREE.Mesh(
+          new THREE.BoxGeometry(0.022, 0.42, len),
+          materials.smokedGlass
+        );
+        glass.position.set(sx + sign * 0.004, 1.53, z);
+        sprungBody.add(bezel, glass);
+      });
     });
 
-    const rearGlass = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.44, 0.03), materials.smokedGlass);
-    rearGlass.position.set(0, 1.54, 2.13);
-    sprungBody.add(rearGlass);
+    // Rear smoked liftgate window + matte black rubber surround + twin external upper hinges
+    const rearGlassBezel = new THREE.Mesh(
+      new THREE.BoxGeometry(1.43, 0.48, 0.026),
+      materials.hardtopSeam
+    );
+    rearGlassBezel.position.set(0, 1.54, 2.126);
+    const rearGlass = new THREE.Mesh(
+      new THREE.BoxGeometry(1.36, 0.42, 0.032),
+      materials.smokedGlass
+    );
+    rearGlass.position.set(0, 1.54, 2.134);
+    sprungBody.add(rearGlassBezel, rearGlass);
+
+    [-0.46, 0.46].forEach((hx) => {
+      const hinge = new THREE.Mesh(
+        new THREE.BoxGeometry(0.055, 0.115, 0.042),
+        materials.blackTrim
+      );
+      hinge.position.set(hx, 1.77, 2.142);
+      sprungBody.add(hinge);
+    });
 
     // -----------------------------------------------------------------------
     // 5. SAHARA #1 SIGNATURE: Body-Color Punk'n Orange Painted Fender Flares!
@@ -1260,7 +1324,461 @@
     };
   }
 
+  /**
+   * Creates an on-demand Three.js Oblique 3D Gyroscopic Compass (~48° perspective)
+   * for the fullscreen #radarOverlay. Renders 0 FPS whenever #radarOverlay is closed!
+   */
+  function createRadarCompass3DController(canvas) {
+    const THREE = window.THREE;
+    if (!THREE || !canvas) return null;
+
+    let renderer = null;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        canvas,
+        alpha: true,
+        antialias: true,
+        powerPreference: 'high-performance',
+      });
+    } catch {
+      return null;
+    }
+
+    renderer.setClearColor(0x000000, 0);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.16;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 40);
+    // ~48° oblique perspective with generous margin around the entire 3D bezel & cylinder base
+    camera.position.set(0, 5.18, 5.68);
+    camera.lookAt(0, -0.04, 0.04);
+
+    // Studio lighting tailored for dark brushed titanium + metallic Punk'n Orange
+    const hemi = new THREE.HemisphereLight(0xf8fafc, 0x090d16, 1.85);
+    hemi.position.set(0, 12, 0);
+    scene.add(hemi);
+
+    const keyLight = new THREE.DirectionalLight(0xfffaf2, 3.3);
+    keyLight.position.set(-4.5, 8.5, 5.2);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0x7dd3fc, 1.45);
+    rimLight.position.set(5.5, 4.2, -5.8);
+    scene.add(rimLight);
+
+    const warmBounce = new THREE.PointLight(0xff5500, 2.1, 9.5);
+    warmBounce.position.set(0, 1.4, 2.4);
+    scene.add(warmBounce);
+
+    const gimbalGroup = new THREE.Group();
+    scene.add(gimbalGroup);
+
+    // 1. Soft under-instrument ambient aura shadow/glow
+    const auraTex = createRadialGlowTexture(
+      'rgba(255, 85, 0, 0.34)',
+      'rgba(15, 23, 42, 0.45)',
+      'rgba(0, 0, 0, 0)'
+    );
+    const auraPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(6.1, 6.1),
+      new THREE.MeshBasicMaterial({
+        map: auraTex,
+        transparent: true,
+        depthWrite: false,
+      })
+    );
+    auraPlane.rotation.x = -Math.PI / 2;
+    auraPlane.position.y = -0.29;
+    gimbalGroup.add(auraPlane);
+
+    // Materials
+    const gunmetalMat = new THREE.MeshPhysicalMaterial({
+      color: 0x151b26,
+      emissive: 0x070a10,
+      emissiveIntensity: 0.35,
+      metalness: 0.82,
+      roughness: 0.26,
+      clearcoat: 0.55,
+      clearcoatRoughness: 0.2,
+    });
+    const brushedRimMat = new THREE.MeshPhysicalMaterial({
+      color: 0x334155,
+      emissive: 0x0b111d,
+      emissiveIntensity: 0.25,
+      metalness: 0.86,
+      roughness: 0.22,
+      clearcoat: 0.7,
+    });
+    const dialDishMat = new THREE.MeshStandardMaterial({
+      color: 0x070a10,
+      roughness: 0.58,
+      metalness: 0.35,
+    });
+    const platinumMat = new THREE.MeshPhysicalMaterial({
+      color: 0xe2e8f0,
+      emissive: 0x1e293b,
+      emissiveIntensity: 0.22,
+      metalness: 0.78,
+      roughness: 0.18,
+      clearcoat: 0.8,
+    });
+    const minorTickMat = new THREE.MeshStandardMaterial({
+      color: 0x64748b,
+      roughness: 0.38,
+      metalness: 0.55,
+    });
+    const punknOrangeMat = new THREE.MeshPhysicalMaterial({
+      color: 0xff5500,
+      emissive: 0x5c1900,
+      emissiveIntensity: 0.48,
+      metalness: 0.28,
+      roughness: 0.2,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
+    });
+    const lockRingMat = new THREE.MeshBasicMaterial({
+      color: 0xff5500,
+      transparent: true,
+      opacity: 0.34,
+    });
+
+    // 2. Heavy 3D Cylindrical Satin Titanium Base + Chamfered Outer Bezel
+    const baseCylinder = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.34, 2.45, 0.36, 72),
+      gunmetalMat
+    );
+    baseCylinder.position.y = -0.1;
+    gimbalGroup.add(baseCylinder);
+
+    const lowerChromeLip = new THREE.Mesh(
+      new THREE.TorusGeometry(2.41, 0.028, 12, 72),
+      brushedRimMat
+    );
+    lowerChromeLip.rotation.x = Math.PI / 2;
+    lowerChromeLip.position.y = -0.23;
+    gimbalGroup.add(lowerChromeLip);
+
+    const upperBezel = new THREE.Mesh(
+      new THREE.TorusGeometry(2.22, 0.135, 22, 72),
+      brushedRimMat
+    );
+    upperBezel.rotation.x = Math.PI / 2;
+    upperBezel.scale.set(1, 1, 0.68);
+    upperBezel.position.y = 0.09;
+    gimbalGroup.add(upperBezel);
+
+    const innerStepRing = new THREE.Mesh(
+      new THREE.TorusGeometry(2.08, 0.025, 12, 72),
+      platinumMat
+    );
+    innerStepRing.rotation.x = Math.PI / 2;
+    innerStepRing.position.y = 0.12;
+    gimbalGroup.add(innerStepRing);
+
+    const dialDish = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.1, 2.1, 0.06, 64),
+      dialDishMat
+    );
+    dialDish.position.y = 0.01;
+    gimbalGroup.add(dialDish);
+
+    // Concentric luminous rings on the recessed obsidian floor
+    const lockRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.62, 0.028, 14, 72),
+      lockRingMat
+    );
+    lockRing.rotation.x = Math.PI / 2;
+    lockRing.position.y = 0.052;
+    gimbalGroup.add(lockRing);
+
+    const innerGuideRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.02, 0.014, 10, 64),
+      new THREE.MeshBasicMaterial({
+        color: 0x94a3b8,
+        transparent: true,
+        opacity: 0.22,
+      })
+    );
+    innerGuideRing.rotation.x = Math.PI / 2;
+    innerGuideRing.position.y = 0.048;
+    gimbalGroup.add(innerGuideRing);
+
+    // Fixed 12-o'clock Lubber Wedge on the top bezel (points inward toward center)
+    const lubberGeo = new THREE.ConeGeometry(0.11, 0.26, 4);
+    lubberGeo.rotateX(Math.PI / 2);
+    lubberGeo.scale(0.85, 0.45, 1);
+    const lubberMesh = new THREE.Mesh(lubberGeo, punknOrangeMat);
+    lubberMesh.position.set(0, 0.19, -2.18);
+    gimbalGroup.add(lubberMesh);
+
+    // 3. Rotating 3D Azimuth Dial Ring (72 raised 3D metallic ticks + Target Wrangler Pip + Cardinal Anchors)
+    const dialGroup = new THREE.Group();
+    gimbalGroup.add(dialGroup);
+
+    const minorGeo = new THREE.BoxGeometry(0.024, 0.042, 0.11);
+    const majorGeo = new THREE.BoxGeometry(0.038, 0.068, 0.18);
+    const cardGeo = new THREE.BoxGeometry(0.062, 0.095, 0.24);
+
+    for (let deg = 0; deg < 360; deg += 5) {
+      const isCard = deg % 90 === 0;
+      const isMajor = deg % 30 === 0;
+      const rad = (deg * Math.PI) / 180;
+      const r = isCard ? 1.92 : isMajor ? 1.95 : 1.98;
+      const geo = isCard ? cardGeo : isMajor ? majorGeo : minorGeo;
+      const mat = deg === 0 ? punknOrangeMat : isCard || isMajor ? platinumMat : minorTickMat;
+      const tick = new THREE.Mesh(geo, mat);
+      tick.position.set(Math.sin(rad) * r, isCard ? 0.095 : 0.075, -Math.cos(rad) * r);
+      tick.rotation.y = -rad;
+      dialGroup.add(tick);
+    }
+
+    // 3D Target Bearing Pip on the bezel rim (shows exact Wrangler azimuth on the dial)
+    const targetPipGroup = new THREE.Group();
+    const pipGem = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.105, 0),
+      punknOrangeMat
+    );
+    pipGem.scale.set(0.9, 0.65, 1.25);
+    pipGem.position.set(0, 0.21, -2.22);
+    const pipHalo = new THREE.Mesh(
+      new THREE.RingGeometry(0.11, 0.165, 24),
+      new THREE.MeshBasicMaterial({
+        color: 0xfff7ed,
+        transparent: true,
+        opacity: 0.85,
+        side: THREE.DoubleSide,
+      })
+    );
+    pipHalo.rotation.x = -Math.PI / 2;
+    pipHalo.position.set(0, 0.185, -2.22);
+    targetPipGroup.add(pipGem, pipHalo);
+    dialGroup.add(targetPipGroup);
+
+    // Invisible 3D world anchors inside the recessed dial ring so N / E / S / O stay 100% upright & never clip edges
+    const cardinalAnchors = {
+      N: new THREE.Object3D(),
+      E: new THREE.Object3D(),
+      S: new THREE.Object3D(),
+      O: new THREE.Object3D(),
+    };
+    const cardRadius = 1.64;
+    cardinalAnchors.N.position.set(0, 0.14, -cardRadius);
+    cardinalAnchors.E.position.set(cardRadius, 0.14, 0);
+    cardinalAnchors.S.position.set(0, 0.14, cardRadius);
+    cardinalAnchors.O.position.set(-cardRadius, 0.14, 0);
+    dialGroup.add(cardinalAnchors.N, cardinalAnchors.E, cardinalAnchors.S, cardinalAnchors.O);
+
+    // 4. Levitating Faceted 3D Jeep Precision Arrow + Real Cast Shadow on Dial
+    const arrowYawGroup = new THREE.Group();
+    gimbalGroup.add(arrowYawGroup);
+
+    // Soft cast shadow on the recessed dial dish (rotates with arrow yaw, offset slightly down-right)
+    const arrowShadowShape = new THREE.Shape();
+    arrowShadowShape.moveTo(0, 1.38);
+    arrowShadowShape.lineTo(0.56, -0.2);
+    arrowShadowShape.lineTo(0.18, -0.05);
+    arrowShadowShape.lineTo(0.18, -0.96);
+    arrowShadowShape.lineTo(-0.18, -0.96);
+    arrowShadowShape.lineTo(-0.18, -0.05);
+    arrowShadowShape.lineTo(-0.56, -0.2);
+    arrowShadowShape.closePath();
+
+    const shadowGeo = new THREE.ShapeGeometry(arrowShadowShape);
+    shadowGeo.rotateX(-Math.PI / 2);
+    const arrowShadowMesh = new THREE.Mesh(
+      shadowGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0x000000,
+        transparent: true,
+        opacity: 0.58,
+        depthWrite: false,
+      })
+    );
+    arrowShadowMesh.position.set(0.08, 0.058, 0.11);
+    arrowShadowMesh.scale.setScalar(1.04);
+    arrowYawGroup.add(arrowShadowMesh);
+
+    const arrowFloatGroup = new THREE.Group();
+    arrowFloatGroup.position.y = 0.34;
+
+    const arrowBodyGeo = new THREE.ExtrudeGeometry(arrowShadowShape, {
+      depth: 0.16,
+      bevelEnabled: true,
+      bevelSegments: 2,
+      steps: 1,
+      bevelSize: 0.045,
+      bevelThickness: 0.05,
+    });
+    arrowBodyGeo.rotateX(-Math.PI / 2);
+    const arrowBodyMesh = new THREE.Mesh(arrowBodyGeo, punknOrangeMat);
+    arrowFloatGroup.add(arrowBodyMesh);
+
+    // Crisp centerline light-catching spine + machined gyro hub cap on top of the 3D arrow
+    const spineMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.055, 0.035, 1.82),
+      platinumMat
+    );
+    spineMesh.position.set(0, 0.225, -0.18);
+    arrowFloatGroup.add(spineMesh);
+
+    const hubBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.21, 0.25, 0.12, 28),
+      gunmetalMat
+    );
+    hubBase.position.y = 0.22;
+    const hubRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.17, 0.025, 10, 28),
+      platinumMat
+    );
+    hubRing.rotation.x = Math.PI / 2;
+    hubRing.position.y = 0.282;
+    arrowFloatGroup.add(hubBase, hubRing);
+
+    arrowYawGroup.add(arrowFloatGroup);
+
+    // 5. 3D Arrived (<=10m) Levitating Wrangler 7-Slot Medallion
+    const hereGroup = new THREE.Group();
+    hereGroup.visible = false;
+    hereGroup.position.y = 0.42;
+
+    const medallionDisc = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.92, 0.96, 0.18, 48),
+      punknOrangeMat
+    );
+    const medallionRim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.92, 0.045, 14, 48),
+      platinumMat
+    );
+    medallionRim.rotation.x = Math.PI / 2;
+    medallionRim.position.y = 0.08;
+    hereGroup.add(medallionDisc, medallionRim);
+
+    // 7 iconic vertical Jeep slots + 2 round headlights sculpted on top of the 3D medallion
+    const slotGeo3d = new THREE.BoxGeometry(0.075, 0.06, 0.56);
+    for (let i = 0; i < 7; i++) {
+      const sMesh = new THREE.Mesh(slotGeo3d, gunmetalMat);
+      sMesh.position.set((i - 3) * 0.125, 0.095, 0);
+      hereGroup.add(sMesh);
+    }
+    const hlMedGeo = new THREE.CylinderGeometry(0.13, 0.13, 0.065, 20);
+    [-0.58, 0.58].forEach((hx) => {
+      const hMesh = new THREE.Mesh(hlMedGeo, platinumMat);
+      hMesh.position.set(hx, 0.095, -0.06);
+      hereGroup.add(hMesh);
+    });
+    gimbalGroup.add(hereGroup);
+
+    const projVec = new THREE.Vector3();
+    let lastW = 0;
+    let lastH = 0;
+    let smoothPitch = 0;
+    let smoothRoll = 0;
+
+    function syncSize() {
+      const rect = canvas.getBoundingClientRect();
+      const cssW = Math.max(220, Math.round(rect.width || 308));
+      const cssH = Math.max(200, Math.round(rect.height || 276));
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const targetW = Math.round(cssW * dpr);
+      const targetH = Math.round(cssH * dpr);
+      if (targetW !== lastW || targetH !== lastH) {
+        lastW = targetW;
+        lastH = targetH;
+        renderer.setSize(cssW, cssH, false);
+        renderer.setPixelRatio(dpr);
+        camera.aspect = cssW / cssH;
+        camera.updateProjectionMatrix();
+      }
+      return { cssW, cssH };
+    }
+
+    return {
+      renderFrame({
+        displayHeading = 0,
+        displayArrowAngle = 0,
+        targetAzimuth = 0,
+        isAligned = false,
+        isHere = false,
+        tiltBeta = null,
+        tiltGamma = null,
+        nowMs = performance.now(),
+      }) {
+        const { cssW, cssH } = syncSize();
+
+        // Subtle ±6° handheld parallax from phone accelerometer/gyroscope
+        const targetPitch =
+          typeof tiltBeta === 'number' && Number.isFinite(tiltBeta)
+            ? Math.max(-6, Math.min(6, (tiltBeta - 42) * 0.16)) * (Math.PI / 180)
+            : 0;
+        const targetRoll =
+          typeof tiltGamma === 'number' && Number.isFinite(tiltGamma)
+            ? Math.max(-6, Math.min(6, -tiltGamma * 0.18)) * (Math.PI / 180)
+            : 0;
+        smoothPitch += (targetPitch - smoothPitch) * 0.14;
+        smoothRoll += (targetRoll - smoothRoll) * 0.14;
+        gimbalGroup.rotation.set(smoothPitch, 0, smoothRoll);
+
+        // Rotate 3D azimuth ring & target pip
+        dialGroup.rotation.y = (displayHeading * Math.PI) / 180;
+        targetPipGroup.rotation.y = -(targetAzimuth * Math.PI) / 180;
+
+        // Levitating 3D arrow vs Arrived 3D Wrangler Medallion
+        const pulse = Math.sin(nowMs / 420);
+        arrowYawGroup.visible = !isHere;
+        hereGroup.visible = isHere;
+
+        if (!isHere) {
+          arrowYawGroup.rotation.y = -(displayArrowAngle * Math.PI) / 180;
+          arrowFloatGroup.position.y = 0.34 + pulse * 0.025;
+          const shadowScale = 1.04 - pulse * 0.02;
+          arrowShadowMesh.scale.setScalar(shadowScale);
+          punknOrangeMat.emissive.setHex(isAligned ? 0x9a3400 : 0x5c1900);
+          punknOrangeMat.emissiveIntensity = isAligned ? 0.78 + pulse * 0.15 : 0.48;
+        } else {
+          hereGroup.position.y = 0.42 + pulse * 0.04;
+          hereGroup.rotation.y = Math.sin(nowMs / 900) * 0.12;
+          punknOrangeMat.emissive.setHex(0x9a3400);
+          punknOrangeMat.emissiveIntensity = 0.82 + pulse * 0.16;
+        }
+
+        // Lock ring & ambient bounce response
+        if (isHere) {
+          lockRingMat.color.setHex(0x10b981);
+          lockRingMat.opacity = 0.88;
+          warmBounce.color.setHex(0x10b981);
+        } else if (isAligned) {
+          lockRingMat.color.setHex(0x10b981);
+          lockRingMat.opacity = 0.78;
+          warmBounce.color.setHex(0xff6a1a);
+        } else {
+          lockRingMat.color.setHex(0xff5500);
+          lockRingMat.opacity = 0.32;
+          warmBounce.color.setHex(0xff5500);
+        }
+
+        gimbalGroup.updateMatrixWorld(true);
+        renderer.render(scene, camera);
+
+        // Project 3D cardinal anchors to exact 2D screen coordinates for crisp upright billboard labels
+        const cardCoords = {};
+        ['N', 'E', 'S', 'O'].forEach((key) => {
+          cardinalAnchors[key].getWorldPosition(projVec);
+          const worldZ = projVec.z; // +Z is closer to foreground camera, -Z is further back
+          projVec.project(camera);
+          const xPx = (projVec.x * 0.5 + 0.5) * cssW;
+          const yPx = (-projVec.y * 0.5 + 0.5) * cssH;
+          const depthScale = 0.96 + (worldZ / cardRadius) * 0.1;
+          cardCoords[key] = { xPx, yPx, depthScale };
+        });
+
+        return cardCoords;
+      },
+    };
+  }
+
   window.JeepWrangler3D = {
     createJeep3DController,
+    createRadarCompass3DController,
   };
 })();

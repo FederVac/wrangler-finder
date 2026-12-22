@@ -1,6 +1,9 @@
 (() => {
   'use strict';
 
+  const APP_VERSION = 'v1.5';
+
+  // Immutable storage keys across all app versions (guarantees zero data/server loss on PWA updates!)
   const STORAGE_KEYS = {
     CONFIG: 'jeep_wrangler_cfg_v1',
     PROFILE: 'jeep_wrangler_profile_v1',
@@ -10,6 +13,11 @@
     LAST_CACHE: 'jeep_wrangler_last_records_v1',
     GEOCACHE: 'jeep_wrangler_geocache_v1',
   };
+
+  // Dual Vault mirror in IndexedDB so OS/PWA storage pressure never disconnects Firebase or Bluetooth
+  const VAULT_DB_NAME = 'wrangler_vault_v1';
+  const VAULT_STORE = 'kv';
+  const VAULT_KEY = 'app_vault';
 
   // Firebase Push ID base64-like alphabet for decoding embedded creation timestamp when ts is omitted
   const PUSH_CHARS = '-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz';
@@ -882,6 +890,8 @@
     hasAbsoluteCompass: false,
     iosPermissionGranted: false,
     deviceHeading: 242,
+    deviceBeta: 42,
+    deviceGamma: 0,
     simHeading: 242,
     simDistance: null,
     // Unit-circle sin/cos filter states (zero 359° -> 0° wrap glitch at 60/120fps)
@@ -897,9 +907,15 @@
     radarRafId: 0,
   };
 
-  // MapLibre GL + Three.js 3D Wrangler Sahara + 3D User Beacon Instances & Web Audio Context
+  // MapLibre GL + Three.js 3D Wrangler Sahara + 3D User Beacon + 3D Oblique Compass + OTA SW state
   let map = null;
   let jeep3d = null;
+  let radarCompass3d = null;
+  let swRegistration = null;
+  let waitingSwWorker = null;
+  let userAcceptedSwUpdate = false;
+  let lastSwUpdateCheckAt = 0;
+  let vaultDbPromise = null;
   let mapStyleReady = false;
   let appliedStyleToken = '';
   let hasFlownInitial = false;
@@ -912,6 +928,309 @@
   const radarDomCache = {};
 
   const $ = (id) => document.getElementById(id);
+
+  // =========================================================================
+  // Dual Storage Vault (localStorage + IndexedDB `wrangler_vault_v1`)
+  // Ensures Firebase server connection & profile survive any PWA OTA update!
+  // =========================================================================
+  function isValidFirebaseConfig(cfg) {
+    return Boolean(
+      cfg &&
+      typeof cfg.dbUrl === 'string' &&
+      cfg.dbUrl.startsWith('https://') &&
+      typeof cfg.roomKey === 'string' &&
+      cfg.roomKey.length >= 12
+    );
+  }
+
+  function openConfigVaultDb() {
+    if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+    if (vaultDbPromise) return vaultDbPromise;
+    vaultDbPromise = new Promise((resolve) => {
+      try {
+        const req = indexedDB.open(VAULT_DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(VAULT_STORE)) {
+            db.createObjectStore(VAULT_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => {
+          vaultDbPromise = null;
+          resolve(null);
+        };
+      } catch {
+        vaultDbPromise = null;
+        resolve(null);
+      }
+    });
+    return vaultDbPromise;
+  }
+
+  async function readVaultFromIndexedDB() {
+    const db = await openConfigVaultDb();
+    if (!db) return null;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(VAULT_STORE, 'readonly');
+        const req = tx.objectStore(VAULT_STORE).get(VAULT_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  async function syncVaultToIndexedDB(explicitClearConfig = false) {
+    const db = await openConfigVaultDb();
+    if (!db) return false;
+    try {
+      let configToStore = isValidFirebaseConfig(state.config)
+        ? { dbUrl: state.config.dbUrl, roomKey: state.config.roomKey }
+        : null;
+
+      if (!configToStore && !explicitClearConfig) {
+        const existing = await readVaultFromIndexedDB();
+        if (existing && isValidFirebaseConfig(existing.config)) {
+          configToStore = existing.config;
+        }
+      }
+
+      const payload = {
+        config: explicitClearConfig ? null : configToStore,
+        profile: state.profile === 'Alice' ? 'Alice' : 'Federico',
+        audio: state.soundEnabled ? 'on' : 'off',
+        theme: state.theme === 'light' ? 'light' : 'dark',
+        updatedAt: Date.now(),
+      };
+
+      return await new Promise((resolve) => {
+        const tx = db.transaction(VAULT_STORE, 'readwrite');
+        tx.objectStore(VAULT_STORE).put(payload, VAULT_KEY);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      });
+    } catch {
+      return false;
+    }
+  }
+
+  async function restoreFromVaultIfMissing(forceDemo = false) {
+    if (forceDemo) return false;
+    const vault = await readVaultFromIndexedDB();
+    if (!vault) {
+      if (state.mode === 'firebase' && isValidFirebaseConfig(state.config)) {
+        await syncVaultToIndexedDB(false);
+      }
+      return false;
+    }
+
+    let restoredServer = false;
+    if (state.mode !== 'firebase' && isValidFirebaseConfig(vault.config)) {
+      state.config = { dbUrl: vault.config.dbUrl, roomKey: vault.config.roomKey };
+      state.mode = 'firebase';
+      try {
+        localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(state.config));
+      } catch {
+        // Ignore storage quota errors
+      }
+      restoredServer = true;
+    }
+
+    if (!localStorage.getItem(STORAGE_KEYS.PROFILE) && (vault.profile === 'Alice' || vault.profile === 'Federico')) {
+      state.profile = vault.profile;
+      state.btOsTab = state.profile === 'Alice' ? 'ios' : 'android';
+      try {
+        localStorage.setItem(STORAGE_KEYS.PROFILE, state.profile);
+      } catch {}
+    }
+
+    if (!localStorage.getItem(STORAGE_KEYS.THEME) && (vault.theme === 'light' || vault.theme === 'dark')) {
+      try {
+        localStorage.setItem(STORAGE_KEYS.THEME, vault.theme);
+      } catch {}
+      applyTheme(vault.theme);
+    }
+
+    if (!localStorage.getItem(STORAGE_KEYS.AUDIO) && (vault.audio === 'on' || vault.audio === 'off')) {
+      state.soundEnabled = vault.audio !== 'off';
+      try {
+        localStorage.setItem(STORAGE_KEYS.AUDIO, vault.audio);
+      } catch {}
+      applyAudioUI();
+    }
+
+    if (restoredServer) {
+      state.menuDomDirty = true;
+      updateProfileUI();
+      renderUI(true);
+      syncFromFirebase(true);
+      return true;
+    }
+
+    if (state.mode === 'firebase' && isValidFirebaseConfig(state.config)) {
+      await syncVaultToIndexedDB(false);
+    }
+    return false;
+  }
+
+  // =========================================================================
+  // Controlled OTA PWA Update Manager (Standalone Home-Screen Safe!)
+  // =========================================================================
+  function promptPwaUpdate(worker) {
+    if (worker) waitingSwWorker = worker;
+    hideUndoParkToast();
+    const toastEl = $('pwaUpdateToast');
+    if (toastEl) toastEl.classList.remove('hidden');
+    const shell = $('appShell');
+    if (shell) shell.classList.add('has-update-toast');
+    const menuVer = $('menuAppVersionLabel');
+    if (menuVer) {
+      menuVer.textContent = 'Installa ora';
+      menuVer.classList.add('is-update-ready');
+    }
+  }
+
+  function hidePwaUpdateToast() {
+    const toastEl = $('pwaUpdateToast');
+    if (toastEl) toastEl.classList.add('hidden');
+    const shell = $('appShell');
+    if (shell) shell.classList.remove('has-update-toast');
+  }
+
+  async function acceptPwaUpdate() {
+    const targetWorker = waitingSwWorker || (swRegistration && swRegistration.waiting) || null;
+    await syncVaultToIndexedDB(false);
+    userAcceptedSwUpdate = true;
+
+    const btn = $('btnAcceptPwaUpdate');
+    if (btn) {
+      btn.textContent = 'Aggiorno…';
+      btn.disabled = true;
+    }
+
+    if (targetWorker && typeof targetWorker.postMessage === 'function') {
+      try {
+        targetWorker.postMessage({ type: 'SKIP_WAITING' });
+      } catch {
+        window.location.reload();
+        return;
+      }
+      // Fallback reload if controllerchange already completed or was coalesced
+      setTimeout(() => {
+        if (userAcceptedSwUpdate) {
+          window.location.reload();
+        }
+      }, 1400);
+    } else {
+      window.location.reload();
+    }
+  }
+
+  function monitorInstallingWorker(worker) {
+    if (!worker || worker._wranglerWatched) return;
+    worker._wranglerWatched = true;
+    worker.addEventListener('statechange', () => {
+      if (worker.state === 'installed' && navigator.serviceWorker && navigator.serviceWorker.controller) {
+        promptPwaUpdate(worker);
+      }
+    });
+  }
+
+  function attachSwRegistrationMonitor(reg) {
+    if (!reg) return;
+    swRegistration = reg;
+    if (reg.waiting && navigator.serviceWorker && navigator.serviceWorker.controller) {
+      promptPwaUpdate(reg.waiting);
+    }
+    if (reg.installing) {
+      monitorInstallingWorker(reg.installing);
+    }
+    reg.addEventListener('updatefound', () => {
+      if (reg.installing) {
+        monitorInstallingWorker(reg.installing);
+      }
+    });
+  }
+
+  async function checkForAppUpdate({ silent = true } = {}) {
+    lastSwUpdateCheckAt = Date.now();
+    const readyWorker = waitingSwWorker || (swRegistration && swRegistration.waiting) || null;
+    if (readyWorker) {
+      promptPwaUpdate(readyWorker);
+      if (!silent) {
+        closeAllSheets();
+        await acceptPwaUpdate();
+      }
+      return 'ready';
+    }
+
+    if (!('serviceWorker' in navigator) || !window.location.protocol.startsWith('http')) {
+      if (!silent) showToast(`Versione ${APP_VERSION} attiva`);
+      return 'unsupported';
+    }
+
+    const menuVer = $('menuAppVersionLabel');
+    if (!silent && menuVer) {
+      menuVer.textContent = 'Controllo…';
+    }
+
+    try {
+      const reg = swRegistration || (await navigator.serviceWorker.getRegistration());
+      if (!reg) {
+        if (!silent) showToast(`App già aggiornata (${APP_VERSION})`, 1800);
+        if (menuVer && !waitingSwWorker) menuVer.textContent = APP_VERSION;
+        return 'up-to-date';
+      }
+      attachSwRegistrationMonitor(reg);
+      await reg.update();
+
+      if (reg.waiting && navigator.serviceWorker.controller) {
+        promptPwaUpdate(reg.waiting);
+        if (!silent) showToast('Nuova versione pronta! Tocca Aggiorna.', 2200);
+        return 'ready';
+      }
+
+      if (reg.installing) {
+        monitorInstallingWorker(reg.installing);
+        await new Promise((resolve) => {
+          const w = reg.installing;
+          if (!w) return resolve();
+          const timer = setTimeout(resolve, 1400);
+          w.addEventListener('statechange', () => {
+            if (w.state === 'installed' || w.state === 'redundant') {
+              clearTimeout(timer);
+              resolve();
+            }
+          });
+        });
+        if (reg.waiting && navigator.serviceWorker.controller) {
+          promptPwaUpdate(reg.waiting);
+          if (!silent) showToast('Nuova versione pronta! Tocca Aggiorna.', 2200);
+          return 'ready';
+        }
+      }
+
+      if (menuVer && !waitingSwWorker) {
+        menuVer.textContent = APP_VERSION;
+        menuVer.classList.remove('is-update-ready');
+      }
+      if (!silent) {
+        showToast(`App già aggiornata (${APP_VERSION})`, 1800);
+      }
+      return 'up-to-date';
+    } catch {
+      if (menuVer && !waitingSwWorker) {
+        menuVer.textContent = APP_VERSION;
+      }
+      if (!silent) {
+        showToast('Impossibile verificare aggiornamenti offline.', 2000);
+      }
+      return 'error';
+    }
+  }
 
   function setRadarText(id, val) {
     if (radarDomCache[id] === val) return;
@@ -1674,8 +1993,6 @@
       applyMap3DLayers();
       collapseCompactAttribution();
       renderMapState(!hasFlownInitial);
-      const idleFn = window.requestIdleCallback || ((cb) => setTimeout(cb, 120));
-      idleFn(() => buildRadarDialTicks());
     });
 
     // Uber / Apple Maps Lift & Drop Refine Mode physics when dragging map underneath the Jeep
@@ -3073,41 +3390,28 @@
   }
 
   // =========================================================================
-  // Clean AMOLED Precision Finding ("Radar Bussola" — Pure Icon Controls)
+  // Clean AMOLED Precision Finding ("Bussola 3D Obliqua" — Three.js On-Demand)
   // =========================================================================
-  function buildRadarDialTicks() {
-    const group = $('radarDialTicks');
-    if (!group || group.childNodes.length > 0) return;
-    const ns = 'http://www.w3.org/2000/svg';
-    for (let deg = 0; deg < 360; deg += 5) {
-      const isCardinal = deg % 90 === 0;
-      const isMajor = deg % 30 === 0;
-      const rad = ((deg - 90) * Math.PI) / 180;
-      const rOuter = 144;
-      const rInner = isCardinal ? 131 : isMajor ? 135 : 139.5;
-      const x1 = 160 + rInner * Math.cos(rad);
-      const y1 = 160 + rInner * Math.sin(rad);
-      const x2 = 160 + rOuter * Math.cos(rad);
-      const y2 = 160 + rOuter * Math.sin(rad);
+  function ensureRadarCompass3D() {
+    if (radarCompass3d) return radarCompass3d;
+    const canvas = $('radarCompassCanvas');
+    if (
+      canvas &&
+      window.JeepWrangler3D &&
+      typeof window.JeepWrangler3D.createRadarCompass3DController === 'function'
+    ) {
+      radarCompass3d = window.JeepWrangler3D.createRadarCompass3DController(canvas);
+    }
+    return radarCompass3d;
+  }
 
-      const line = document.createElementNS(ns, 'line');
-      line.setAttribute('x1', x1.toFixed(2));
-      line.setAttribute('y1', y1.toFixed(2));
-      line.setAttribute('x2', x2.toFixed(2));
-      line.setAttribute('y2', y2.toFixed(2));
-      line.setAttribute(
-        'stroke',
-        deg === 0
-          ? '#FF5500'
-          : isCardinal
-            ? 'rgba(248, 250, 252, 0.78)'
-            : isMajor
-              ? 'rgba(248, 250, 252, 0.42)'
-              : 'rgba(248, 250, 252, 0.16)'
-      );
-      line.setAttribute('stroke-width', isCardinal ? '2.2' : isMajor ? '1.4' : '1');
-      line.setAttribute('stroke-linecap', 'round');
-      group.appendChild(line);
+  function ingestDeviceTilt(ev) {
+    if (!ev) return;
+    if (typeof ev.beta === 'number' && Number.isFinite(ev.beta)) {
+      state.deviceBeta = ev.beta;
+    }
+    if (typeof ev.gamma === 'number' && Number.isFinite(ev.gamma)) {
+      state.deviceGamma = ev.gamma;
     }
   }
 
@@ -3157,12 +3461,14 @@
     if (!ev || ev.alpha === null || typeof ev.alpha !== 'number' || !Number.isFinite(ev.alpha)) {
       return;
     }
+    ingestDeviceTilt(ev);
     state.hasAbsoluteCompass = true;
     ingestCompassHeading(360 - ev.alpha);
   }
 
   function handleRelativeOrientation(ev) {
     if (!ev) return;
+    ingestDeviceTilt(ev);
     if (typeof ev.webkitCompassHeading === 'number' && Number.isFinite(ev.webkitCompassHeading)) {
       ingestCompassHeading(ev.webkitCompassHeading);
       return;
@@ -3266,35 +3572,34 @@
       overlay.classList.toggle('is-aligned', guidance.isAligned);
     }
 
-    const dialDeg = state.displayHeading.toFixed(2);
-    $('radarCompassDial').setAttribute('transform', `rotate(-${dialDeg} 160 160)`);
-    // Counter-rotate N / E / S / O around their anchor centers so letters ALWAYS stay upright!
-    const cardN = $('dialCardN');
-    const cardE = $('dialCardE');
-    const cardS = $('dialCardS');
-    const cardO = $('dialCardO');
-    if (cardN) cardN.setAttribute('transform', `rotate(${dialDeg} 160 48)`);
-    if (cardE) cardE.setAttribute('transform', `rotate(${dialDeg} 272 160)`);
-    if (cardS) cardS.setAttribute('transform', `rotate(${dialDeg} 160 272)`);
-    if (cardO) cardO.setAttribute('transform', `rotate(${dialDeg} 48 160)`);
-
-    const pipStr = `rotate(${targetAzimuth.toFixed(2)} 160 160)`;
-    if (radarDomCache.pipTransform !== pipStr) {
-      radarDomCache.pipTransform = pipStr;
-      $('radarTargetPip').setAttribute('transform', pipStr);
-    }
-
     const isHere = guidance.proximity === 'here';
-    if (radarDomCache.isHere !== isHere) {
-      radarDomCache.isHere = isHere;
-      $('radarArrowGroup').classList.toggle('hidden', isHere);
-      $('radarHereBadge').classList.toggle('hidden', !isHere);
-    }
-    if (!isHere) {
-      $('radarArrowGroup').setAttribute(
-        'transform',
-        `rotate(${state.displayArrowAngle.toFixed(2)} 160 160)`
-      );
+    const compass3d = ensureRadarCompass3D();
+    if (compass3d) {
+      const cardCoords = compass3d.renderFrame({
+        displayHeading: state.displayHeading,
+        targetAzimuth,
+        displayArrowAngle: state.displayArrowAngle,
+        isAligned: guidance.isAligned,
+        isHere,
+        tiltBeta: state.deviceBeta,
+        tiltGamma: state.deviceGamma,
+        nowMs: nowTs,
+      });
+      if (cardCoords) {
+        const cardMap = [
+          ['dialCardN', cardCoords.N],
+          ['dialCardE', cardCoords.E],
+          ['dialCardS', cardCoords.S],
+          ['dialCardO', cardCoords.O],
+        ];
+        for (let i = 0; i < cardMap.length; i++) {
+          const el = $(cardMap[i][0]);
+          const pt = cardMap[i][1];
+          if (el && pt) {
+            el.style.transform = `translate3d(${pt.xPx.toFixed(1)}px, ${pt.yPx.toFixed(1)}px, 0) translate(-50%, -50%) scale(${pt.depthScale.toFixed(3)})`;
+          }
+        }
+      }
     }
 
     setRadarText('radarDistanceValue', guidance.distanceLabel);
@@ -3368,12 +3673,9 @@
       } catch {
         // Ignore quota errors
       }
-      if (removeId && state.config && state.config.dbUrl && state.config.roomKey) {
-        fetchWithTimeout(
-          `${state.config.dbUrl}/rooms/${state.config.roomKey}/spots/${encodeURIComponent(removeId)}.json`,
-          { method: 'DELETE' },
-          5000
-        ).catch(() => {});
+      const deleteUrl = getFirebaseRecordUrl(removeId);
+      if (deleteUrl) {
+        fetchWithTimeout(deleteUrl, { method: 'DELETE' }, 5000).catch(() => {});
       }
     }
     vibrateSafe([20, 30, 20]);
@@ -3392,7 +3694,6 @@
     closeAllSheets({ immediate: true });
     hideUndoParkToast();
     ensureUiHistoryPushed();
-    buildRadarDialTicks();
     state.radarOpen = true;
     state.radarArrivedLatched = false;
     state.lastRadarTs = 0;
@@ -3630,6 +3931,7 @@
     $('btnProfileSwitch').addEventListener('click', () => {
       state.profile = state.profile === 'Federico' ? 'Alice' : 'Federico';
       localStorage.setItem(STORAGE_KEYS.PROFILE, state.profile);
+      syncVaultToIndexedDB(false);
       state.btOsTab = state.profile === 'Alice' ? 'ios' : 'android';
       state.menuDomDirty = true;
       vibrateSafe(10);
@@ -3736,12 +4038,14 @@
       const next = state.theme === 'dark' ? 'light' : 'dark';
       localStorage.setItem(STORAGE_KEYS.THEME, next);
       applyTheme(next);
+      syncVaultToIndexedDB(false);
     });
 
     $('btnAudioToggle').addEventListener('click', () => {
       state.soundEnabled = !state.soundEnabled;
       localStorage.setItem(STORAGE_KEYS.AUDIO, state.soundEnabled ? 'on' : 'off');
       applyAudioUI();
+      syncVaultToIndexedDB(false);
       if (state.soundEnabled) triggerJeepFeedback('lock');
     });
 
@@ -4367,6 +4671,7 @@
       state.config = { dbUrl, roomKey };
       state.mode = 'firebase';
       localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(state.config));
+      syncVaultToIndexedDB(false);
       closeAllSheets();
       renderUI(true);
       syncFromFirebase(true);
@@ -4374,9 +4679,22 @@
     });
 
     $('btnSwitchToDemo').addEventListener('click', () => {
+      state.config = { dbUrl: '', roomKey: '' };
+      localStorage.removeItem(STORAGE_KEYS.CONFIG);
+      syncVaultToIndexedDB(true);
       closeAllSheets();
       activateDemoMode(true);
       showToast('Memoria locale ripristinata.');
+    });
+
+    $('btnAcceptPwaUpdate').addEventListener('click', () => {
+      vibrateSafe([20, 25, 40]);
+      acceptPwaUpdate();
+    });
+
+    $('btnCheckAppUpdate').addEventListener('click', () => {
+      vibrateSafe(12);
+      checkForAppUpdate({ silent: false });
     });
 
     function handleAppResume() {
@@ -4395,6 +4713,9 @@
       }
       renderReminderBanner();
       startContinuousUserTracking();
+      if (Date.now() - lastSwUpdateCheckAt > 30000) {
+        checkForAppUpdate({ silent: true });
+      }
       if (state.mode === 'firebase') {
         syncFromFirebase(false);
         requestLiveUserLocation(false);
@@ -4416,6 +4737,8 @@
     const savedTheme = localStorage.getItem(STORAGE_KEYS.THEME);
     applyTheme(savedTheme === 'light' ? 'light' : 'dark');
     applyAudioUI();
+    const menuVer = $('menuAppVersionLabel');
+    if (menuVer) menuVer.textContent = APP_VERSION;
     bindEvents();
 
     // 1. Magic Link (#cfg=...) 1-click setup for Alice's iPhone
@@ -4429,6 +4752,7 @@
         state.mode = 'firebase';
         localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(state.config));
         localStorage.setItem(STORAGE_KEYS.PROFILE, state.profile);
+        syncVaultToIndexedDB(false);
         history.replaceState(null, '', window.location.pathname + window.location.search);
         showToast(`Ciao ${state.profile}! Jeep Wrangler Sahara collegata.`);
       }
@@ -4440,7 +4764,7 @@
     if (!forceDemo && state.mode !== 'firebase') {
       try {
         const savedCfg = JSON.parse(localStorage.getItem(STORAGE_KEYS.CONFIG) || 'null');
-        if (savedCfg && savedCfg.dbUrl && savedCfg.roomKey && savedCfg.roomKey.length >= 12) {
+        if (isValidFirebaseConfig(savedCfg)) {
           state.config = savedCfg;
           state.mode = 'firebase';
         }
@@ -4448,6 +4772,9 @@
         // Ignore malformed local config
       }
     }
+
+    // Cross-heal with IndexedDB Vault (restores Firebase if browser cleared localStorage, or backs up localStorage -> IDB)
+    restoreFromVaultIfMissing(forceDemo).catch(() => {});
 
     // Instant 0ms localStorage UI hydration BEFORE initializing WebGL!
     if (forceDemo || state.mode !== 'firebase') {
@@ -4503,12 +4830,9 @@
     }, 20000);
 
     if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
-      const hadController = Boolean(navigator.serviceWorker.controller);
       let refreshingSw = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (!hadController || refreshingSw) return;
-        const activeTag = document.activeElement && document.activeElement.tagName;
-        if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+        if (!userAcceptedSwUpdate || refreshingSw) return;
         refreshingSw = true;
         window.location.reload();
       });
@@ -4518,6 +4842,8 @@
           navigator.serviceWorker
             .register('./sw.js', { updateViaCache: 'none' })
             .then((reg) => {
+              attachSwRegistrationMonitor(reg);
+              lastSwUpdateCheckAt = Date.now();
               reg.update().catch(() => {});
             })
             .catch(() => {});
@@ -4529,6 +4855,7 @@
 
   // Expose testable API for automated verification
   window.JeepTracker = {
+    APP_VERSION,
     parseCoordinate,
     parseAccuracy,
     normalizeParkingRecord,
@@ -4558,6 +4885,20 @@
     closeAllSheets,
     openRadarOverlay,
     closeRadarOverlay,
+    promptPwaUpdate,
+    hidePwaUpdateToast,
+    acceptPwaUpdate,
+    checkForAppUpdate,
+    syncVaultToIndexedDB,
+    readVaultFromIndexedDB,
+    restoreFromVaultIfMissing,
+    getState: () => ({
+      mode: state.mode,
+      config: { ...state.config },
+      profile: state.profile,
+      theme: state.theme,
+      soundEnabled: state.soundEnabled,
+    }),
     triggerJeepFeedback,
     getMap: () => map,
     getJeep3D: () => jeep3d,

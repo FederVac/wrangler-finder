@@ -1,5 +1,6 @@
-const CACHE_NAME = 'jeep-wrangler-shell-v8';
-const TILE_CACHE = 'jeep-wrangler-tiles-v8';
+const APP_VERSION = '1.5.0';
+const CACHE_NAME = 'wrangler-shell-v9';
+const TILE_CACHE = 'wrangler-tiles-v9';
 
 const APP_SHELL = [
   './',
@@ -31,10 +32,18 @@ const IMMUTABLE_ASSETS = new Set([
   '/favicon-32.png'
 ]);
 
+// Controlled OTA update: precache shell on install WITHOUT blind skipWaiting() so an active
+// Home-screen session never swaps files mid-save; activates cleanly when user taps [Aggiorna].
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL))
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {
@@ -42,12 +51,26 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME && key !== TILE_CACHE)
+          .filter(
+            (key) =>
+              (key.startsWith('wrangler-shell-') ||
+                key.startsWith('jeep-wrangler-shell-') ||
+                key.startsWith('wrangler-tiles-') ||
+                key.startsWith('jeep-wrangler-tiles-')) &&
+              key !== CACHE_NAME &&
+              key !== TILE_CACHE
+          )
           .map((key) => caches.delete(key))
       )
     ).then(() => self.clients.claim())
   );
 });
+
+function fetchWithTimeout(request, timeoutMs = 3000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  return fetch(request, { signal: ctrl.signal }).finally(() => clearTimeout(timer));
+}
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
@@ -108,11 +131,11 @@ self.addEventListener('fetch', (event) => {
       return;
     }
 
-    // Network-first with instant cache fallback for HTML/CSS/JS shell (ensures immediate updates on phone reload!)
+    // Network-first with 3000ms timeout for core shell files (index.html, app.js, jeep3d.js, styles.css, manifest)
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
         try {
-          const response = await fetch(request);
+          const response = await fetchWithTimeout(request, 3000);
           if (response && response.ok) {
             cache.put(request, response.clone());
           }

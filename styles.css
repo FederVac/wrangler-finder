@@ -352,7 +352,8 @@ textarea {
   transition: transform 220ms var(--ease-out-expo), opacity 160ms ease;
 }
 
-.app-shell.has-undo-toast .side-orb-pair {
+#appShell.has-undo-toast .side-orb-pair,
+#appShell.has-update-toast .side-orb-pair {
   transform: translate3d(0, -64px, 0);
 }
 
@@ -545,6 +546,79 @@ textarea {
   stroke-dashoffset: 147.65;
 }
 
+/* Controlled OTA PWA Update Pill */
+.pwa-update-toast {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(98px + env(safe-area-inset-bottom, 0px));
+  z-index: 27;
+  max-width: 360px;
+  min-height: 48px;
+  margin-inline: auto;
+  padding: 6px 8px 6px 14px;
+  border-radius: 999px;
+  background-color: var(--capsule-bg);
+  border: 1px solid rgba(255, 85, 0, 0.45);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow: var(--shadow-orb);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  animation: sheetRise 180ms var(--ease-out-expo);
+}
+
+.pwa-update-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pwa-update-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-jeep);
+  box-shadow: 0 0 10px rgba(255, 85, 0, 0.85);
+  flex-shrink: 0;
+}
+
+.pwa-update-label {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pwa-update-btn {
+  min-height: 36px;
+  padding: 0 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: var(--accent-jeep);
+  color: #ffffff;
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  flex-shrink: 0;
+  transition: transform 90ms ease, background-color 120ms ease;
+}
+
+.pwa-update-btn:active {
+  transform: scale(0.95);
+  background: var(--accent-jeep-active);
+}
+
+.menu-row-value.is-update-ready {
+  color: var(--accent-jeep);
+  font-weight: 700;
+}
+
 /* Thumb-Zone 8s Undo Toast */
 .undo-park-toast {
   position: fixed;
@@ -668,7 +742,8 @@ textarea {
 /* Uber / Apple Maps Lift & Drop Refine Mode (100% Thumb Zone) */
 .diorama-viewport.is-refining-map .bottom-capsule,
 .diorama-viewport.is-refining-map .side-orb-pair,
-.diorama-viewport.is-refining-map .undo-park-toast {
+.diorama-viewport.is-refining-map .undo-park-toast,
+.diorama-viewport.is-refining-map .pwa-update-toast {
   display: none !important;
 }
 
@@ -1524,32 +1599,56 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 100%;
 }
 
-.radar-svg {
-  width: min(76vw, 308px);
-  height: min(76vw, 308px);
-  overflow: visible;
+.radar-3d-stage {
+  position: relative;
+  width: min(86vw, 332px);
+  height: min(74vw, 286px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-#radarCompassDial,
-#radarArrowGroup {
-  will-change: transform;
+.radar-compass-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
-.dial-cardinal {
-  fill: rgba(248, 250, 252, 0.72);
+.radar-cardinals-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.radar-card-pill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(9, 12, 18, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(248, 250, 252, 0.88);
   font-family: var(--font-ui);
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
 }
 
-.dial-north {
-  fill: #FF5500;
-}
-
-.radar-overlay.is-aligned .radar-lock-ring {
-  stroke-opacity: 0.72;
+.radar-card-pill.is-north {
+  background: rgba(255, 85, 0, 0.22);
+  border-color: rgba(255, 85, 0, 0.78);
+  color: #FF6A1A;
 }
 
 .radar-readout {
@@ -1708,6 +1807,11 @@ textarea {
   font-weight: 560;
   text-align: center;
   pointer-events: none;
+}
+
+#appShell.has-undo-toast ~ .toast,
+#appShell.has-update-toast ~ .toast {
+  bottom: calc(158px + env(safe-area-inset-bottom, 0px));
 }
 
 @media (prefers-reduced-motion: reduce) {
