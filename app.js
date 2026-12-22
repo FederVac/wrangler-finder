@@ -2629,9 +2629,11 @@
       const noteChip = document.createElement('span');
       noteChip.className = 'meta-svg-chip meta-note-chip';
       noteChip.appendChild(createMiniSvgIcon('note'));
-      const noteLabel = document.createElement('span');
-      noteLabel.textContent = 'Nota';
-      noteChip.appendChild(noteLabel);
+      if (!current.remindAt) {
+        const noteLabel = document.createElement('span');
+        noteLabel.textContent = 'Nota';
+        noteChip.appendChild(noteLabel);
+      }
       metaEl.appendChild(noteChip);
     }
   }
