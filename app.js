@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v1.7.3';
+  const APP_VERSION = 'v1.7.4';
 
   // Immutable storage keys across all app versions (guarantees zero data/server loss on PWA updates!)
   const STORAGE_KEYS = {

@@ -440,19 +440,24 @@
           if (m.isMesh && m.material) {
             if (name.includes('halo')) {
               m.material.emissiveIntensity = 1.25;
-            } else if (name.includes('eye_highlight')) {
-              m.material.color.setHex(0xffffff);
-              m.material.emissive = new THREE.Color(0xffffff);
-              m.material.emissiveIntensity = 0.92;
-              m.material.roughness = 0.04;
-            } else if (name.includes('eyes') || name.includes('eye_whites')) {
+            } else if (name.includes('skin')) {
+              m.material.roughness = 0.36;
+              m.material.clearcoat = 0.22;
+              m.material.clearcoatRoughness = 0.34;
+              m.material.emissiveIntensity = 1.15;
+            } else if (name.includes('eyes')) {
+              m.material.roughness = 0.05;
               m.material.clearcoat = 1.0;
-              m.material.clearcoatRoughness = 0.04;
-            } else if (name.includes('hair') || name.includes('headband')) {
-              m.material.clearcoat = 0.35;
-              m.material.clearcoatRoughness = 0.28;
-            } else if (name.includes('blush')) {
-              m.material.roughness = 0.62;
+              m.material.clearcoatRoughness = 0.03;
+            } else if (name.includes('hair')) {
+              m.material.roughness = 0.28;
+              m.material.clearcoat = 0.42;
+              m.material.clearcoatRoughness = 0.24;
+              m.material.emissiveIntensity = 1.1;
+            } else if (name.includes('outfit')) {
+              m.material.roughness = 0.36;
+              m.material.clearcoat = 0.24;
+              m.material.clearcoatRoughness = 0.32;
             }
           }
         });
@@ -460,7 +465,7 @@
       });
     };
 
-    loadGlbParsed(THREE, './user-fede.glb?v=14')
+    loadGlbParsed(THREE, './user-fede.glb?v=15')
       .then((parsed) => {
         populateCharacterGroup(fedeGroup, parsed);
         fedeLoaded = true;
@@ -469,7 +474,7 @@
       })
       .catch(() => {});
 
-    loadGlbParsed(THREE, './user-alice.glb?v=14')
+    loadGlbParsed(THREE, './user-alice.glb?v=15')
       .then((parsed) => {
         populateCharacterGroup(aliceGroup, parsed);
         aliceLoaded = true;
@@ -642,8 +647,8 @@
 
     const hazardMeshes = [];
 
-    // 3. Load Sculta fused & smoothed ./wrangler-sahara.glb?v=14
-    loadGlbParsed(THREE, './wrangler-sahara.glb?v=14')
+    // 3. Load Sculta fused & smoothed ./wrangler-sahara.glb?v=15
+    loadGlbParsed(THREE, './wrangler-sahara.glb?v=15')
       .then((parsed) => {
         if (fallbackShell.parent) fallbackShell.parent.remove(fallbackShell);
         const nodeMatMap = {
@@ -1331,8 +1336,8 @@
     fbNeedle.position.set(0, 0.36, -0.18);
     arrowFloatGroup.add(fbNeedle);
 
-    // Load Sculta fused & smoothed ./compass-3d.glb?v=14
-    loadGlbParsed(THREE, './compass-3d.glb?v=14')
+    // Load Sculta fused & smoothed ./compass-3d.glb?v=15
+    loadGlbParsed(THREE, './compass-3d.glb?v=15')
     .then((parsed) => {
       caseGroup.clear();
       arrowFloatGroup.clear();
