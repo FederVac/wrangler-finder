@@ -1,6 +1,6 @@
-const APP_VERSION = '1.7.4';
-const CACHE_NAME = 'wrangler-shell-v15';
-const TILE_CACHE = 'wrangler-tiles-v15';
+const APP_VERSION = '1.7.5';
+const CACHE_NAME = 'wrangler-shell-v16';
+const TILE_CACHE = 'wrangler-tiles-v16';
 
 const APP_SHELL = [
   './',

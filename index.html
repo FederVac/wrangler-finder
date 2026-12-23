@@ -20,7 +20,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
 
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./styles.css?v=15">
+  <link rel="stylesheet" href="./styles.css?v=16">
 </head>
 <body>
   <main class="diorama-viewport" id="appShell" aria-label="Mappa Jeep Wrangler Sahara">
@@ -34,11 +34,12 @@
       data-driver="Federico"
       aria-label="Pilota attivo Federico: tocca per passare ad Alice"
     >
-      <svg class="pilot-key-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle cx="7.5" cy="15.5" r="4.5"/>
-        <path d="m10.8 12.2 8.7-8.7"/>
-        <path d="m16 7 2.5 2.5"/>
-        <path d="m18.5 4.5 2 2"/>
+      <svg class="pilot-key-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="7.5" cy="15.5" r="4.6" fill="currentColor" fill-opacity="0.16"/>
+        <circle cx="6.8" cy="16.2" r="1.35" fill="currentColor" stroke="none"/>
+        <path d="m10.8 12.2 8.8-8.8"/>
+        <path d="m15.8 7.2 2.6 2.6"/>
+        <path d="m18.3 4.7 2.2 2.2"/>
       </svg>
       <span class="orb-letter" id="profileLetter">Federico</span>
     </button>
@@ -49,16 +50,17 @@
       class="orb-btn orb-44 orb-top-right"
       id="btnOpenMenu"
       aria-label="Apri menu opzioni"
+      aria-expanded="false"
     >
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
-        <circle cx="5.5" cy="12" r="1.9"/>
-        <circle cx="12" cy="12" r="1.9"/>
-        <circle cx="18.5" cy="12" r="1.9"/>
+      <svg class="menu-trigger-icon" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+        <circle cx="5.5" cy="12" r="1.85"/>
+        <circle cx="12" cy="12" r="1.85"/>
+        <circle cx="18.5" cy="12" r="1.85"/>
       </svg>
       <span class="orb-demo-dot hidden" id="demoStatusDot" aria-hidden="true"></span>
     </button>
 
-    <!-- Right Edge: Center Me, Center Wrangler (Orange W) & Radar Bussola (>= 44x44pt touch targets) -->
+    <!-- Right Edge: Center Me, Center Wrangler (Front Grille) & Radar Bussola (>= 44x44pt touch targets) -->
     <div class="side-orb-pair" id="sideOrbPair" role="group" aria-label="Controlli centraggio mappa e Radar">
       <button
         type="button"
@@ -66,10 +68,10 @@
         id="btnCenterUser"
         aria-label="Centra mappa sulla mia posizione"
       >
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="7.5"/>
-          <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/>
-          <path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22"/>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="7.2"/>
+          <circle cx="12" cy="12" r="2.45" fill="currentColor" stroke="none"/>
+          <path d="M12 2.1v2.7M12 19.2v2.7M2.1 12h2.7M19.2 12h2.7"/>
         </svg>
       </button>
 
@@ -79,10 +81,18 @@
         id="btnOrbitJeep"
         aria-label="Centra mappa sulla Jeep Wrangler"
       >
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="8.4" stroke-width="1.75" opacity="0.88"/>
-          <path d="M12 1.8v2.1M12 20.1v2.1M1.8 12h2.1M20.1 12h2.1" stroke-width="1.75" opacity="0.88"/>
-          <path d="M8.15 9.45L9.95 14.75L12 10.65L14.05 14.75L15.85 9.45" stroke="#FF5500" stroke-width="2.05"/>
+        <svg class="wrangler-front-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <!-- Iconic Jeep Wrangler Front Silhouette: Windshield, Fenders, Bumper & Tires -->
+          <path d="M6.2 8.8 7.5 5.1c.22-.62.8-1.05 1.46-1.05h6.08c.66 0 1.24.43 1.46 1.05L17.8 8.8" stroke="#F45300" stroke-width="1.75"/>
+          <path d="M2.4 12.6h1.9M19.7 12.6h1.9" stroke="#F45300" stroke-width="1.9"/>
+          <rect x="4.3" y="8.8" width="15.4" height="7.4" rx="2.1" fill="#F45300" fill-opacity="0.16" stroke="#F45300" stroke-width="1.8"/>
+          <!-- Round Wrangler LED Headlights + Essential Vertical Grille Slots -->
+          <circle cx="7.1" cy="12.4" r="1.55" fill="currentColor" stroke="none"/>
+          <circle cx="16.9" cy="12.4" r="1.55" fill="currentColor" stroke="none"/>
+          <path d="M10.4 10.6v3.7M12 10.6v3.7M13.6 10.6v3.7" stroke="#F45300" stroke-width="1.3"/>
+          <!-- Off-Road Bumper & Stance Tires -->
+          <path d="M2.8 16.4h18.4" stroke="currentColor" stroke-width="1.75" opacity="0.85"/>
+          <path d="M4.3 16.6v2.7M19.7 16.6v2.7" stroke="currentColor" stroke-width="2.35"/>
         </svg>
       </button>
 
@@ -92,10 +102,14 @@
         id="btnOpenRadar"
         aria-label="Apri Bussola 3D di precisione"
       >
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M2.9 11.1v2.1c0 4.35 4.07 7.85 9.1 7.85s9.1-3.5 9.1-7.85v-2.1" opacity="0.68"/>
-          <ellipse cx="12" cy="11.1" rx="9.1" ry="7.85"/>
-          <path d="M15.45 7.65Q16.15 7.45 15.85 8.15L13.55 13.15Q13.3 13.65 12.75 13.8L8.55 14.55Q7.85 14.65 8.15 13.95L10.45 8.95Q10.7 8.45 11.25 8.3Z" fill="#FF5500" stroke="#FF5500" stroke-width="0.75"/>
+        <svg class="radar-orb-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2.9 11.4v1.8c0 4.25 4.07 7.65 9.1 7.65s9.1-3.4 9.1-7.65v-1.8" opacity="0.58"/>
+          <ellipse cx="12" cy="11.4" rx="9.1" ry="7.65"/>
+          <path d="M12 3.75v1.3M12 17.75v1.3M2.9 11.4h1.4M19.7 11.4h1.4" stroke-width="1.45" opacity="0.55"/>
+          <!-- Crisp 3D Bicolore Compass Needle (South White/Silver + North Punk'n Orange) -->
+          <polygon class="compass-needle-south" points="10.45,10.05 13.55,12.75 7.9,15.1" fill="currentColor" fill-opacity="0.88" stroke="none"/>
+          <polygon class="compass-needle-north" points="16.1,7.7 13.55,12.75 10.45,10.05" fill="#F45300" stroke="#F45300" stroke-width="0.45"/>
+          <circle cx="12" cy="11.4" r="1.05" fill="var(--orb-bg)" stroke="currentColor" stroke-width="1.2"/>
         </svg>
       </button>
     </div>
@@ -155,7 +169,12 @@
         id="btnOpenSpotSheet"
         aria-label="Apri dettagli sosta, nota e promemoria orario"
       >
-        <span class="capsule-street" id="spotAddressHeading">Via Sant'Isaia 27</span>
+        <span class="capsule-street-row">
+          <span class="capsule-street" id="spotAddressHeading">Via Sant'Isaia 27</span>
+          <svg class="capsule-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m9 18 6-6-6-6"/>
+          </svg>
+        </span>
         <span class="capsule-meta" id="spotMetaLine">Federico · 3 min</span>
       </button>
 
@@ -170,9 +189,9 @@
             <circle class="park-hold-track" cx="26" cy="26" r="23.5"/>
             <circle class="park-hold-progress" id="parkHoldProgress" cx="26" cy="26" r="23.5"/>
           </svg>
-          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 21s-6.5-5.4-6.5-10.5a6.5 6.5 0 1 1 13 0C18.5 15.6 12 21 12 21Z"/>
-            <path d="M10.3 13.5v-5h2.3a1.65 1.65 0 1 1 0 3.3h-2.3"/>
+          <svg class="park-pin-icon" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.05" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 21.2s-6.6-5.2-6.6-10.6a6.6 6.6 0 1 1 13.2 0c0 5.4-6.6 10.6-6.6 10.6Z" fill="currentColor" fill-opacity="0.1"/>
+            <path d="M10.25 13.6V7.9h2.35a1.7 1.7 0 1 1 0 3.4h-2.35"/>
           </svg>
         </button>
 
@@ -184,8 +203,8 @@
           rel="noopener noreferrer"
           aria-label="Avvia navigazione a piedi verso la Jeep"
         >
-          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polygon points="3 11 22 2 13 21 11 13 3 11"/>
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4.3 11.1 19.4 4.3c.72-.32 1.44.4 1.12 1.12L13.7 20.5c-.34.75-1.43.65-1.64-.15l-1.5-5.4-5.4-1.5c-.8-.21-.9-1.3-.15-1.64Z" fill="currentColor" fill-opacity="0.16"/>
           </svg>
         </a>
       </div>
@@ -271,7 +290,10 @@
 
         <div class="sheet-footer-actions sheet-sticky-footer" id="spotSheetFooter">
           <a href="#map" id="btnNavigateApple" class="sheet-secondary-btn" target="_blank" rel="noopener noreferrer">
-            Apri in Mappe
+            <svg class="btn-inline-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4.3 11.1 19.4 4.3c.72-.32 1.44.4 1.12 1.12L13.7 20.5c-.34.75-1.43.65-1.64-.15l-1.5-5.4-5.4-1.5c-.8-.21-.9-1.3-.15-1.64Z"/>
+            </svg>
+            <span>Apri in Mappe</span>
           </a>
           <button type="submit" class="sheet-primary-btn" id="btnSaveSpotDetails">Salva dettagli</button>
         </div>
@@ -309,290 +331,394 @@
       </header>
     </div>
 
-    <div class="sheet-body">
-      <!-- Root Menu List -->
-      <div id="menuViewRoot" class="menu-list">
-        <button type="button" class="menu-row" id="btnMenuRefine">
-          <span class="menu-row-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
-            </svg>
-          </span>
-          <span class="menu-row-label">Affina posizione sulla mappa</span>
-          <span class="menu-row-chevron" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-          </span>
-        </button>
+    <div class="sheet-body" id="menuSheetBody">
+      <div class="menu-views-viewport" id="menuViewsViewport">
+        <!-- Root Menu List: Grouped Inset Sections (Apple Maps iOS 18 / Flighty) -->
+        <div id="menuViewRoot" class="menu-list">
+          <div class="menu-section" style="--group-idx: 0">
+            <div class="menu-section-label">Posizione &amp; storico</div>
+            <div class="menu-inset-group">
+              <button type="button" class="menu-row" id="btnMenuRefine">
+                <span class="menu-row-icon is-tint-orange" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="11" r="3.2"/>
+                    <path d="M12 2.5v2.7M12 16.8v2.7M3.5 11h2.7M17.8 11h2.7"/>
+                    <path d="M7.5 21.5h9"/>
+                  </svg>
+                </span>
+                <span class="menu-row-label">Affina posizione sulla mappa</span>
+                <span class="menu-row-chevron" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </button>
 
-        <button type="button" class="menu-row" id="btnMenuLocateMe">
-          <span class="menu-row-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polygon points="3 11 22 2 13 21 11 13 3 11"/>
-            </svg>
-          </span>
-          <span class="menu-row-label">Centra sulla mia posizione live</span>
-          <span class="menu-row-value" id="menuUserDistLabel">Attiva</span>
-        </button>
+              <button type="button" class="menu-row" id="btnMenuLocateMe">
+                <span class="menu-row-icon is-tint-sky" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4.3 11.1 19.4 4.3c.72-.32 1.44.4 1.12 1.12L13.7 20.5c-.34.75-1.43.65-1.64-.15l-1.5-5.4-5.4-1.5c-.8-.21-.9-1.3-.15-1.64Z" fill="currentColor" fill-opacity="0.16"/>
+                  </svg>
+                </span>
+                <span class="menu-row-label">Centra sulla mia posizione live</span>
+                <span class="menu-row-value" id="menuUserDistLabel">Attiva</span>
+              </button>
 
-        <button type="button" class="menu-row" data-openview="History">
-          <span class="menu-row-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/>
-            </svg>
-          </span>
-          <span class="menu-row-label">Storico ultimi parcheggi</span>
-          <span class="menu-row-value" id="historyCountBadge">4</span>
-        </button>
+              <button type="button" class="menu-row" data-openview="History">
+                <span class="menu-row-icon is-tint-amber" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3.4 12a8.6 8.6 0 1 0 2.3-5.85L3.4 8.4"/>
+                    <path d="M3.4 3.8v4.6H8"/>
+                    <polyline points="12 7.4 12 12 15.2 13.9"/>
+                  </svg>
+                </span>
+                <span class="menu-row-label">Storico ultimi parcheggi</span>
+                <span class="menu-row-trail">
+                  <span class="menu-row-value menu-count-pill" id="historyCountBadge">4</span>
+                  <span class="menu-row-chevron" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                  </span>
+                </span>
+              </button>
+            </div>
+          </div>
 
-        <button type="button" class="menu-row" id="btnThemeToggle" role="switch" aria-checked="false">
-          <span class="menu-row-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-14.93 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
-            </svg>
-          </span>
-          <span class="menu-row-label">Mappa Giorno ad alto contrasto</span>
-          <span class="menu-switch-wrap">
-            <span class="menu-row-value sr-only" id="menuThemeValue">Notte</span>
-            <span class="ui-switch" id="themeSwitchTrack" aria-hidden="true"><span class="ui-switch-thumb"></span></span>
-          </span>
-        </button>
+          <div class="menu-section" style="--group-idx: 1">
+            <div class="menu-section-label">Aspetto &amp; suoni</div>
+            <div class="menu-inset-group">
+              <button type="button" class="menu-row" id="btnThemeToggle" role="switch" aria-checked="false">
+                <span class="menu-row-icon is-tint-theme" aria-hidden="true">
+                  <svg class="stateful-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <g class="icon-state-moon">
+                      <path d="M20.2 14.4A8.2 8.2 0 0 1 9.6 3.8a8.2 8.2 0 1 0 10.6 10.6Z" fill="currentColor" fill-opacity="0.14"/>
+                      <path d="M18.2 4.2v2.4M17 5.4h2.4" stroke-width="1.8"/>
+                    </g>
+                    <g class="icon-state-sun">
+                      <circle cx="12" cy="12" r="4.1" fill="currentColor" fill-opacity="0.18"/>
+                      <path d="M12 2.3v2.2M12 19.5v2.2M4.93 4.93l1.55 1.55m11.04 11.04 1.55 1.55M2.3 12h2.2m15 0h2.2M6.48 17.52l-1.55 1.55M19.07 4.93l-1.55 1.55"/>
+                    </g>
+                  </svg>
+                </span>
+                <span class="menu-row-label">Mappa Giorno ad alto contrasto</span>
+                <span class="menu-switch-wrap">
+                  <span class="menu-row-value sr-only" id="menuThemeValue">Notte</span>
+                  <span class="ui-switch" id="themeSwitchTrack" aria-hidden="true"><span class="ui-switch-thumb"></span></span>
+                </span>
+              </button>
 
-        <button type="button" class="menu-row" id="btnAudioToggle" role="switch" aria-checked="true">
-          <span class="menu-row-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
-            </svg>
-          </span>
-          <span class="menu-row-label">Suono chiusura centralizzata</span>
-          <span class="menu-switch-wrap">
-            <span class="menu-row-value sr-only" id="menuAudioValue">ON</span>
-            <span class="ui-switch is-on" id="audioSwitchTrack" aria-hidden="true"><span class="ui-switch-thumb"></span></span>
-          </span>
-        </button>
+              <button type="button" class="menu-row" id="btnAudioToggle" role="switch" aria-checked="true">
+                <span class="menu-row-icon is-tint-safe" aria-hidden="true">
+                  <svg class="stateful-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6.2 8.8 2.8 8.8 2.8 15.2 6.2 15.2 11 19 11 5" fill="currentColor" fill-opacity="0.14"/>
+                    <g class="icon-state-audio-on">
+                      <path d="M15.2 8.6a4.8 4.8 0 0 1 0 6.8"/>
+                      <path d="M18.4 5.8a8.8 8.8 0 0 1 0 12.4"/>
+                    </g>
+                    <g class="icon-state-audio-off">
+                      <path d="m16 9.5 5 5m0-5-5 5"/>
+                    </g>
+                  </svg>
+                </span>
+                <span class="menu-row-label">Suono chiusura centralizzata</span>
+                <span class="menu-switch-wrap">
+                  <span class="menu-row-value sr-only" id="menuAudioValue">ON</span>
+                  <span class="ui-switch is-on" id="audioSwitchTrack" aria-hidden="true"><span class="ui-switch-thumb"></span></span>
+                </span>
+              </button>
+            </div>
+          </div>
 
-        <button type="button" class="menu-row" data-openview="Share">
-          <span class="menu-row-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>
-            </svg>
-          </span>
-          <span class="menu-row-label">Condividi collegamento con Alice</span>
-          <span class="menu-row-chevron" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-          </span>
-        </button>
+          <div class="menu-section" style="--group-idx: 2">
+            <div class="menu-section-label">Condivisione &amp; cloud</div>
+            <div class="menu-inset-group">
+              <button type="button" class="menu-row" data-openview="Share">
+                <span class="menu-row-icon is-tint-pink" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4.5 12.5v6.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6.5"/>
+                    <polyline points="16 6.5 12 2.5 8 6.5"/>
+                    <line x1="12" y1="2.5" x2="12" y2="14.8"/>
+                  </svg>
+                </span>
+                <span class="menu-row-label">Condividi collegamento con Alice</span>
+                <span class="menu-row-chevron" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </button>
 
-        <button type="button" class="menu-row" data-openview="Bluetooth">
-          <span class="menu-row-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"/>
-            </svg>
-          </span>
-          <span class="menu-row-label">Salvataggio automatico Bluetooth</span>
-          <span class="menu-row-chevron" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-          </span>
-        </button>
+              <button type="button" class="menu-row" data-openview="Bluetooth">
+                <span class="menu-row-icon is-tint-sky" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6.8 7 17.2 17 12 22 12 2 17.2 7 6.8 17"/>
+                  </svg>
+                </span>
+                <span class="menu-row-label">Salvataggio automatico Bluetooth</span>
+                <span class="menu-row-chevron" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </button>
 
-        <button type="button" class="menu-row" data-openview="Settings">
-          <span class="menu-row-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
-            </svg>
-          </span>
-          <span class="menu-row-label">Sincronizzazione Cloud</span>
-          <span class="menu-row-value" id="menuFirebaseState">Locale</span>
-        </button>
+              <button type="button" class="menu-row" data-openview="Settings">
+                <span class="menu-row-icon is-tint-cloud" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17.5 19H8.8a6.3 6.3 0 1 1 5.95-8.35h2.75a4.18 4.18 0 1 1 0 8.35Z" fill="currentColor" fill-opacity="0.12"/>
+                  </svg>
+                </span>
+                <span class="menu-row-label">Sincronizzazione Cloud</span>
+                <span class="menu-row-trail">
+                  <span class="menu-row-value" id="menuFirebaseState">Locale</span>
+                  <span class="menu-row-chevron" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                  </span>
+                </span>
+              </button>
 
-        <button type="button" class="menu-row" id="btnCheckAppUpdate">
-          <span class="menu-row-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 12a9 9 0 0 0-15.5-6.36L3 8"/>
-              <path d="M3 3v5h5"/>
-              <path d="M3 12a9 9 0 0 0 15.5 6.36L21 16"/>
-              <path d="M16 16h5v5"/>
-            </svg>
-          </span>
-          <span class="menu-row-label">Aggiornamento app</span>
-          <span class="menu-row-value" id="menuAppVersionLabel">v1.7.4</span>
-        </button>
-      </div>
-
-      <!-- Subview 1: History -->
-      <div id="menuViewHistory" class="menu-subview hidden">
-        <ul class="history-list" id="historyList"></ul>
-      </div>
-
-      <!-- Subview 2: Share Magic Link with Alice -->
-      <div id="menuViewShare" class="menu-subview hidden">
-        <p class="subview-copy">
-          Invia questo link su WhatsApp ad Alice: la configurazione dopo <code>#cfg=</code> resta privata sul telefono e imposta già il profilo <strong>Alice</strong> su Safari iOS.
-        </p>
-        <div class="field-group">
-          <label for="magicLinkOutput">Link diretto per iPhone di Alice</label>
-          <input type="text" id="magicLinkOutput" readonly spellcheck="false">
+              <button type="button" class="menu-row" id="btnCheckAppUpdate">
+                <span class="menu-row-icon is-tint-orange" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20.5 11.5a8.5 8.5 0 0 0-14.6-5.9L3.5 8"/>
+                    <path d="M3.5 3.5V8H8"/>
+                    <path d="M3.5 12.5a8.5 8.5 0 0 0 14.6 5.9L20.5 16"/>
+                    <path d="M16 16h4.5v4.5"/>
+                  </svg>
+                </span>
+                <span class="menu-row-label">Aggiornamento app</span>
+                <span class="menu-row-value" id="menuAppVersionLabel">v1.7.5</span>
+              </button>
+            </div>
+          </div>
         </div>
-        <div class="sheet-footer-actions">
-          <button type="button" class="sheet-secondary-btn" id="btnCopyMagicLink">Copia link</button>
-          <button type="button" class="sheet-primary-btn" id="btnNativeShareAlice">Invia ad Alice</button>
-        </div>
-      </div>
 
-      <!-- Subview 3: Bluetooth Auto-Save (iPhone Shortcuts + Android MacroDroid) -->
-      <div id="menuViewBluetooth" class="menu-subview hidden">
-        <div id="btCloudStatusBanner" class="bt-cloud-banner is-warning" role="status" aria-live="polite">
-          <p class="bt-cloud-banner-text" id="btCloudBannerText">
-            Attenzione: sei ancora in modalità Locale (nessun server Firebase collegato). Configura prima &ldquo;Sincronizzazione Cloud&rdquo; nel menu, altrimenti MacroDroid darà errore!
+        <!-- Subview 1: History -->
+        <div id="menuViewHistory" class="menu-subview hidden">
+          <ul class="history-list" id="historyList"></ul>
+        </div>
+
+        <!-- Subview 2: Share Magic Link with Alice -->
+        <div id="menuViewShare" class="menu-subview hidden">
+          <p class="subview-copy">
+            Invia questo link su WhatsApp ad Alice: la configurazione dopo <code>#cfg=</code> resta privata sul telefono e imposta già il profilo <strong>Alice</strong> su Safari iOS.
           </p>
-          <div class="bt-cloud-banner-actions">
-            <button type="button" class="bt-cloud-action-btn" id="btnBtOpenFirebaseSetup">
-              Configura Server Firebase
-            </button>
-            <button type="button" class="bt-cloud-action-btn bt-cloud-action-primary hidden" id="btnSendTestCloudSpot">
-              Invia parcheggio di prova al Cloud
-            </button>
-            <button type="button" class="bt-cloud-action-btn hidden" id="btnTestCloudBluetooth">
-              Verifica lettura Cloud
-            </button>
-          </div>
-        </div>
-
-        <div class="os-switcher" role="group" aria-label="Sistema operativo">
-          <button type="button" class="os-btn is-active" id="btnBtAlice" data-btos="ios">Alice · iPhone</button>
-          <button type="button" class="os-btn" id="btnBtFederico" data-btos="android">Federico · Android</button>
-        </div>
-
-        <div class="bt-copy-panel" aria-label="Campi zero tastiera da copiare">
           <div class="field-group">
-            <div class="label-row">
-              <label for="btEndpointOutput" id="btEndpointLabel">1. URL da incollare</label>
-              <button type="button" class="copy-pill-btn" data-copytarget="btEndpointOutput" data-copytrim="1" data-copylabel="Copia URL">Copia URL</button>
-            </div>
-            <input type="text" id="btEndpointOutput" readonly spellcheck="false">
+            <label for="magicLinkOutput">Link diretto per iPhone di Alice</label>
+            <input type="text" id="magicLinkOutput" readonly spellcheck="false">
           </div>
-
-          <div class="field-group hidden" id="btContentTypeGroup">
-            <div class="label-row">
-              <label for="btContentTypeOutput">2. Tipo contenuto</label>
-              <button type="button" class="copy-pill-btn" data-copytarget="btContentTypeOutput" data-copytrim="1" data-copylabel="Copia Tipo contenuto">Copia Tipo contenuto</button>
-            </div>
-            <input type="text" id="btContentTypeOutput" value="application/json" readonly spellcheck="false">
-          </div>
-
-          <div class="field-group">
-            <div class="label-row">
-              <label for="btPayloadOutput" id="btPayloadLabel">3. Corpo JSON universale</label>
-              <button type="button" class="copy-pill-btn" data-copytarget="btPayloadOutput" data-copylabel="Copia Corpo JSON">Copia Corpo JSON</button>
-            </div>
-            <textarea id="btPayloadOutput" rows="6" readonly spellcheck="false"></textarea>
-          </div>
-        </div>
-
-        <ol class="steps-list" id="btStepsIos">
-          <li>In <strong>Comandi Rapidi</strong> &rarr; <strong>Automazione</strong> &rarr; <strong>Bluetooth</strong> scegli l'auto, <strong>Si disconnette</strong> ed <strong>Esegui immediatamente</strong>.</li>
-          <li>Aggiungi <strong>Ottieni posizione attuale</strong>, apri i dettagli (<code>&rsaquo;</code>) e seleziona <strong>Precisione: Massima</strong>.</li>
-          <li>Aggiungi <strong>Ottieni contenuto di URL</strong> (Metodo <code>POST</code>, JSON) con <code>lat</code>, <code>lng</code>, <code>acc</code>, <code>by: "Alice"</code> e <code>source: "bluetooth"</code> (virgola italiana supportata; l'app aggancia poi da sola via e orientamento).</li>
-        </ol>
-
-        <div id="btStepsAndroid" class="bt-android-guide hidden">
-          <p class="bt-zero-kb-note">
-            Guida manuale <strong>zero tastiera</strong>: usa solo i 3 pulsanti <strong>Copia</strong> qui sopra (compatibile con tutte le versioni di MacroDroid <code>[...]</code> e <code>{...}</code>).
-          </p>
-
-          <article class="md-step-card is-trigger">
-            <div class="md-step-header">
-              <span class="md-step-badge is-red">Passo 1 · Attivatore (rosso)</span>
-            </div>
-            <p class="md-step-body">
-              Tocca <strong>+</strong> &rarr; <em>Connettività</em> &rarr; <em>Evento Bluetooth</em> &rarr; <strong>Dispositivo disconnesso</strong> &rarr; scegli il Bluetooth della Jeep.
-            </p>
-          </article>
-
-          <article class="md-step-card is-action">
-            <div class="md-step-header">
-              <span class="md-step-badge is-blue">Passo 2 · Azione 1: GPS fresco (blu)</span>
-            </div>
-            <p class="md-step-body">
-              Tocca <strong>+</strong> &rarr; <em>Posizione</em> &rarr; <strong>Forza aggiornamento posizione</strong> &rarr; spunta <strong>Blocca azioni successive fino al completamento</strong> (Timeout <code>15s</code>; lascia pure spente le spunte variabili sotto).
-            </p>
-          </article>
-
-          <article class="md-step-card is-action">
-            <div class="md-step-header">
-              <span class="md-step-badge is-blue">Passo 3 · Azione 2: Richiesta HTTP (blu)</span>
-            </div>
-            <p class="md-step-body">
-              Tocca <strong>+</strong> &rarr; <em>Web / Connettività</em> &rarr; <strong>Richiesta HTTP</strong> e guarda le <strong>4 linguette in alto</strong>:
-            </p>
-            <ul class="md-tabs-checklist">
-              <li>
-                <strong>Linguetta 1 — Impostazioni:</strong> cambia <em>Metodo richiesta</em> da <code>GET</code> a <strong><code>POST</code></strong>, incolla l'<strong>URL</strong> copiato qui sopra e spunta <em>Blocca azioni successive</em>.
-              </li>
-              <li>
-                <strong>Linguette 2 e 3 — Parametri query / header:</strong> <strong>lasciale completamente vuote</strong>.
-              </li>
-              <li>
-                <strong>Linguetta 4 — Corpo contenuto</strong> <em>(scorri le linguette in alto fino a destra!)</em>: metti <em>Origine</em> su <strong><code>Testo</code></strong>, <em>Tipo contenuto</em> su <strong><code>application/json</code></strong> e sotto incolla il <strong>Corpo JSON</strong> copiato qui sopra <strong>senza toccare nulla con la tastiera</strong>.
-              </li>
-            </ul>
-          </article>
-
-          <div class="md-error400-box" role="note">
-            <strong class="md-error400-title">Se esce errore 400 controlla solo:</strong>
-            <ol class="md-error400-list">
-              <li>Che <em>Metodo richiesta</em> sia <strong><code>POST</code></strong> e l'URL finisca con <strong><code>.json</code></strong>.</li>
-              <li>Che il JSON sia nella <strong>4ª linguetta <em>Corpo contenuto</em></strong> e non in <em>Parametri query</em>.</li>
-            </ol>
+          <div class="sheet-footer-actions">
+            <button type="button" class="sheet-secondary-btn copy-state-btn" id="btnCopyMagicLink" data-copylabel="Copia link">
+              <svg class="copy-state-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <g class="copy-icon-idle">
+                  <rect x="9" y="9" width="11" height="11" rx="2.3"/>
+                  <path d="M5 15H4.2A2.2 2.2 0 0 1 2 12.8V4.2A2.2 2.2 0 0 1 4.2 2h8.6A2.2 2.2 0 0 1 15 4.2V5"/>
+                </g>
+                <g class="copy-icon-done">
+                  <polyline points="4.5 12.5 9.6 17.6 19.5 6.8"/>
+                </g>
+              </svg>
+              <span class="copy-btn-text">Copia link</span>
+            </button>
+            <button type="button" class="sheet-primary-btn" id="btnNativeShareAlice">
+              <svg class="btn-inline-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4.5 12.5v6.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6.5"/>
+                <polyline points="16 6.5 12 2.5 8 6.5"/>
+                <line x1="12" y1="2.5" x2="12" y2="14.8"/>
+              </svg>
+              <span>Invia ad Alice</span>
+            </button>
           </div>
         </div>
 
-        <div id="btAndroidQuickWrap" class="hidden">
-          <button type="button" class="sheet-primary-btn btn-full" id="btnDownloadMacroDroid">
-            Scarica macro pronta (.macro)
+        <!-- Subview 3: Bluetooth Auto-Save (iPhone Shortcuts + Android MacroDroid) -->
+        <div id="menuViewBluetooth" class="menu-subview hidden">
+          <div id="btCloudStatusBanner" class="bt-cloud-banner is-warning" role="status" aria-live="polite">
+            <p class="bt-cloud-banner-text" id="btCloudBannerText">
+              Attenzione: sei ancora in modalità Locale (nessun server Firebase collegato). Configura prima &ldquo;Sincronizzazione Cloud&rdquo; nel menu, altrimenti MacroDroid darà errore!
+            </p>
+            <div class="bt-cloud-banner-actions">
+              <button type="button" class="bt-cloud-action-btn" id="btnBtOpenFirebaseSetup">
+                Configura Server Firebase
+              </button>
+              <button type="button" class="bt-cloud-action-btn bt-cloud-action-primary hidden" id="btnSendTestCloudSpot">
+                Invia parcheggio di prova al Cloud
+              </button>
+              <button type="button" class="bt-cloud-action-btn hidden" id="btnTestCloudBluetooth">
+                Verifica lettura Cloud
+              </button>
+            </div>
+          </div>
+
+          <div class="os-switcher" id="btOsSwitcher" data-active-os="ios" role="group" aria-label="Sistema operativo">
+            <button type="button" class="os-btn is-active" id="btnBtAlice" data-btos="ios">
+              <span class="os-driver-dot is-alice" aria-hidden="true"></span>
+              <span>Alice · iPhone</span>
+            </button>
+            <button type="button" class="os-btn" id="btnBtFederico" data-btos="android">
+              <span class="os-driver-dot is-fede" aria-hidden="true"></span>
+              <span>Federico · Android</span>
+            </button>
+          </div>
+
+          <div class="bt-copy-panel" aria-label="Campi zero tastiera da copiare">
+            <div class="field-group">
+              <div class="label-row">
+                <label for="btEndpointOutput" id="btEndpointLabel">1. URL da incollare</label>
+                <button type="button" class="copy-pill-btn" data-copytarget="btEndpointOutput" data-copytrim="1" data-copylabel="Copia URL">
+                  <svg class="copy-state-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <g class="copy-icon-idle">
+                      <rect x="9" y="9" width="11" height="11" rx="2.3"/>
+                      <path d="M5 15H4.2A2.2 2.2 0 0 1 2 12.8V4.2A2.2 2.2 0 0 1 4.2 2h8.6A2.2 2.2 0 0 1 15 4.2V5"/>
+                    </g>
+                    <g class="copy-icon-done">
+                      <polyline points="4.2 12.6 9.5 17.8 19.8 6.6"/>
+                    </g>
+                  </svg>
+                  <span class="copy-btn-text">Copia URL</span>
+                </button>
+              </div>
+              <input type="text" id="btEndpointOutput" readonly spellcheck="false">
+            </div>
+
+            <div class="field-group hidden" id="btContentTypeGroup">
+              <div class="label-row">
+                <label for="btContentTypeOutput">2. Tipo contenuto</label>
+                <button type="button" class="copy-pill-btn" data-copytarget="btContentTypeOutput" data-copytrim="1" data-copylabel="Copia Tipo contenuto">
+                  <svg class="copy-state-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <g class="copy-icon-idle">
+                      <rect x="9" y="9" width="11" height="11" rx="2.3"/>
+                      <path d="M5 15H4.2A2.2 2.2 0 0 1 2 12.8V4.2A2.2 2.2 0 0 1 4.2 2h8.6A2.2 2.2 0 0 1 15 4.2V5"/>
+                    </g>
+                    <g class="copy-icon-done">
+                      <polyline points="4.2 12.6 9.5 17.8 19.8 6.6"/>
+                    </g>
+                  </svg>
+                  <span class="copy-btn-text">Copia Tipo contenuto</span>
+                </button>
+              </div>
+              <input type="text" id="btContentTypeOutput" value="application/json" readonly spellcheck="false">
+            </div>
+
+            <div class="field-group">
+              <div class="label-row">
+                <label for="btPayloadOutput" id="btPayloadLabel">3. Corpo JSON universale</label>
+                <button type="button" class="copy-pill-btn" data-copytarget="btPayloadOutput" data-copylabel="Copia Corpo JSON">
+                  <svg class="copy-state-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <g class="copy-icon-idle">
+                      <rect x="9" y="9" width="11" height="11" rx="2.3"/>
+                      <path d="M5 15H4.2A2.2 2.2 0 0 1 2 12.8V4.2A2.2 2.2 0 0 1 4.2 2h8.6A2.2 2.2 0 0 1 15 4.2V5"/>
+                    </g>
+                    <g class="copy-icon-done">
+                      <polyline points="4.2 12.6 9.5 17.8 19.8 6.6"/>
+                    </g>
+                  </svg>
+                  <span class="copy-btn-text">Copia Corpo JSON</span>
+                </button>
+              </div>
+              <textarea id="btPayloadOutput" rows="6" readonly spellcheck="false"></textarea>
+            </div>
+          </div>
+
+          <ol class="steps-list" id="btStepsIos">
+            <li>In <strong>Comandi Rapidi</strong> &rarr; <strong>Automazione</strong> &rarr; <strong>Bluetooth</strong> scegli l'auto, <strong>Si disconnette</strong> ed <strong>Esegui immediatamente</strong>.</li>
+            <li>Aggiungi <strong>Ottieni posizione attuale</strong>, apri i dettagli (<code>&rsaquo;</code>) e seleziona <strong>Precisione: Massima</strong>.</li>
+            <li>Aggiungi <strong>Ottieni contenuto di URL</strong> (Metodo <code>POST</code>, JSON) con <code>lat</code>, <code>lng</code>, <code>acc</code>, <code>by: "Alice"</code> e <code>source: "bluetooth"</code> (virgola italiana supportata; l'app aggancia poi da sola via e orientamento).</li>
+          </ol>
+
+          <div id="btStepsAndroid" class="bt-android-guide hidden">
+            <p class="bt-zero-kb-note">
+              Guida manuale <strong>zero tastiera</strong>: usa solo i 3 pulsanti <strong>Copia</strong> qui sopra (compatibile con tutte le versioni di MacroDroid <code>[...]</code> e <code>{...}</code>).
+            </p>
+
+            <article class="md-step-card is-trigger">
+              <div class="md-step-header">
+                <span class="md-step-badge is-red">Passo 1 · Attivatore (rosso)</span>
+              </div>
+              <p class="md-step-body">
+                Tocca <strong>+</strong> &rarr; <em>Connettività</em> &rarr; <em>Evento Bluetooth</em> &rarr; <strong>Dispositivo disconnesso</strong> &rarr; scegli il Bluetooth della Jeep.
+              </p>
+            </article>
+
+            <article class="md-step-card is-action">
+              <div class="md-step-header">
+                <span class="md-step-badge is-blue">Passo 2 · Azione 1: GPS fresco (blu)</span>
+              </div>
+              <p class="md-step-body">
+                Tocca <strong>+</strong> &rarr; <em>Posizione</em> &rarr; <strong>Forza aggiornamento posizione</strong> &rarr; spunta <strong>Blocca azioni successive fino al completamento</strong> (Timeout <code>15s</code>; lascia pure spente le spunte variabili sotto).
+              </p>
+            </article>
+
+            <article class="md-step-card is-action">
+              <div class="md-step-header">
+                <span class="md-step-badge is-blue">Passo 3 · Azione 2: Richiesta HTTP (blu)</span>
+              </div>
+              <p class="md-step-body">
+                Tocca <strong>+</strong> &rarr; <em>Web / Connettività</em> &rarr; <strong>Richiesta HTTP</strong> e guarda le <strong>4 linguette in alto</strong>:
+              </p>
+              <ul class="md-tabs-checklist">
+                <li>
+                  <strong>Linguetta 1 — Impostazioni:</strong> cambia <em>Metodo richiesta</em> da <code>GET</code> a <strong><code>POST</code></strong>, incolla l'<strong>URL</strong> copiato qui sopra e spunta <em>Blocca azioni successive</em>.
+                </li>
+                <li>
+                  <strong>Linguette 2 e 3 — Parametri query / header:</strong> <strong>lasciale completamente vuote</strong>.
+                </li>
+                <li>
+                  <strong>Linguetta 4 — Corpo contenuto</strong> <em>(scorri le linguette in alto fino a destra!)</em>: metti <em>Origine</em> su <strong><code>Testo</code></strong>, <em>Tipo contenuto</em> su <strong><code>application/json</code></strong> e sotto incolla il <strong>Corpo JSON</strong> copiato qui sopra <strong>senza toccare nulla con la tastiera</strong>.
+                </li>
+              </ul>
+            </article>
+
+            <div class="md-error400-box" role="note">
+              <strong class="md-error400-title">Se esce errore 400 controlla solo:</strong>
+              <ol class="md-error400-list">
+                <li>Che <em>Metodo richiesta</em> sia <strong><code>POST</code></strong> e l'URL finisca con <strong><code>.json</code></strong>.</li>
+                <li>Che il JSON sia nella <strong>4ª linguetta <em>Corpo contenuto</em></strong> e non in <em>Parametri query</em>.</li>
+              </ol>
+            </div>
+          </div>
+
+          <div id="btAndroidQuickWrap" class="hidden">
+            <button type="button" class="sheet-primary-btn btn-full" id="btnDownloadMacroDroid">
+              Scarica macro pronta (.macro)
+            </button>
+          </div>
+
+          <button type="button" class="sheet-secondary-btn btn-full" id="btnSimulateBluetooth">
+            Simula parcheggio Bluetooth ora
           </button>
         </div>
 
-        <button type="button" class="sheet-secondary-btn btn-full" id="btnSimulateBluetooth">
-          Simula parcheggio Bluetooth ora
-        </button>
-      </div>
-
-      <!-- Subview 4: Firebase Realtime Database Configuration -->
-      <div id="menuViewSettings" class="menu-subview hidden">
-        <form id="settingsForm" class="sheet-form" novalidate>
-          <div class="field-group">
-            <label for="settingsDbUrl">URL Firebase Realtime Database</label>
-            <input
-              type="url"
-              id="settingsDbUrl"
-              placeholder="https://progetto-default-rtdb.europe-west1.firebasedatabase.app"
-              autocomplete="off"
-              enterkeyhint="done"
-              spellcheck="false"
-            >
-          </div>
-
-          <div class="field-group">
-            <div class="label-row">
-              <label for="settingsRoomKey">Chiave condivisa (min. 12 caratteri)</label>
-              <button type="button" class="text-action" id="btnGenerateSettingsKey">Genera chiave</button>
+        <!-- Subview 4: Firebase Realtime Database Configuration -->
+        <div id="menuViewSettings" class="menu-subview hidden">
+          <form id="settingsForm" class="sheet-form" novalidate>
+            <div class="field-group">
+              <label for="settingsDbUrl">URL Firebase Realtime Database</label>
+              <input
+                type="url"
+                id="settingsDbUrl"
+                placeholder="https://progetto-default-rtdb.europe-west1.firebasedatabase.app"
+                autocomplete="off"
+                enterkeyhint="done"
+                spellcheck="false"
+              >
             </div>
-            <input
-              type="text"
-              id="settingsRoomKey"
-              placeholder="es. jeep-wrangler-8k4m9p2x"
-              minlength="12"
-              autocomplete="off"
-              enterkeyhint="done"
-              spellcheck="false"
-            >
-          </div>
 
-          <div class="sheet-footer-actions">
-            <button type="button" class="sheet-secondary-btn" id="btnSwitchToDemo">Usa solo telefono</button>
-            <button type="submit" class="sheet-primary-btn">Attiva Cloud</button>
-          </div>
-        </form>
+            <div class="field-group">
+              <div class="label-row">
+                <label for="settingsRoomKey">Chiave condivisa (min. 12 caratteri)</label>
+                <button type="button" class="text-action" id="btnGenerateSettingsKey">Genera chiave</button>
+              </div>
+              <input
+                type="text"
+                id="settingsRoomKey"
+                placeholder="es. jeep-wrangler-8k4m9p2x"
+                minlength="12"
+                autocomplete="off"
+                enterkeyhint="done"
+                spellcheck="false"
+              >
+            </div>
+
+            <div class="sheet-footer-actions">
+              <button type="button" class="sheet-secondary-btn" id="btnSwitchToDemo">Usa solo telefono</button>
+              <button type="submit" class="sheet-primary-btn">Attiva Cloud</button>
+            </div>
+          </form>
+        </div>
       </div>
     </div>
   </section>
@@ -690,9 +816,9 @@
       >
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
           <line x1="4" y1="7" x2="20" y2="7"/>
-          <circle cx="9" cy="7" r="2.3" fill="#000000"/>
+          <circle cx="9" cy="7" r="2.35" fill="#14171E"/>
           <line x1="4" y1="17" x2="20" y2="17"/>
-          <circle cx="15" cy="17" r="2.3" fill="#000000"/>
+          <circle cx="15" cy="17" r="2.35" fill="#14171E"/>
         </svg>
       </button>
     </div>
@@ -704,7 +830,7 @@
   <!-- Non-blocking deferred scripts: UI capsule paints first, WebGL boots immediately after -->
   <script defer src="./maplibre-gl.js"></script>
   <script defer src="./three.min.js"></script>
-  <script defer src="./jeep3d.js?v=15"></script>
-  <script defer src="./app.js?v=15"></script>
+  <script defer src="./jeep3d.js?v=16"></script>
+  <script defer src="./app.js?v=16"></script>
 </body>
 </html>

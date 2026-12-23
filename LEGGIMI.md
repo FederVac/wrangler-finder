@@ -1,4 +1,4 @@
-# Dov'è la Jeep? · Guida Rapida per Federico & Alice
+# Dov'è la Jeep? · Guida Rapida per Federico & Alice (`v1.7.5`)
 
 Web App (PWA) gratuita e leggerissima per condividere in tempo reale la posizione della vostra **Jeep Wrangler Sahara arancione** in centro storico tra **Federico (Android 120Hz)** e **Alice (iPhone)**.
 
@@ -10,7 +10,8 @@ Funziona al **100% gratis per sempre** usando **GitHub Pages** (per aprire l'app
 
 Tutti i file sono nella **stessa cartella radice senza sottocartelle**, così puoi selezionarli tutti insieme (`Ctrl+A`) e trascinarli direttamente su GitHub Web (*Add file → Upload files*) senza errori 404:
 
-- `index.html`, `styles.css`, `app.js`, `jeep3d.js` — l'applicazione mobile ottimizzata con **mappa stradale ad alto contrasto** (`pitch: 40°`, senza blocchi palazzi 3D confusi) e il modello 3D della **Jeep Wrangler Sahara arancione** allineato automaticamente alla carreggiata
+- `index.html`, `styles.css`, `app.js`, `jeep3d.js` — l'applicazione mobile `v1.7.5` (`wrangler-shell-v16`) ottimizzata con **mappa stradale ad alto contrasto** (`pitch: 40°`, senza blocchi palazzi 3D confusi), modello 3D della **Jeep Wrangler Sahara arancione** e **personaggi 3D**, icone SVG scolpite, menu a sezioni inset e transizioni spaziali fluide
+- `wrangler-sahara.glb`, `compass-3d.glb`, `user-fede.glb`, `user-alice.glb` — modelli 3D dedicati inclusi in locale
 - `maplibre-gl.js`, `maplibre-gl.css`, `three.min.js` — motori grafici WebGL inclusi in locale (zero chiavi API richieste, precache istantaneo offline)
 - `manifest.webmanifest`, `sw.js`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `maskable-512.png`, `favicon-32.png`, `icon.svg` — installazione PWA nativa su Android e iPhone
 - `database.rules.json` — regole di sicurezza pronte da incollare su Firebase

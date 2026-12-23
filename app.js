@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v1.7.4';
+  const APP_VERSION = 'v1.7.5';
 
   // Immutable storage keys across all app versions (guarantees zero data/server loss on PWA updates!)
   const STORAGE_KEYS = {
@@ -1156,11 +1156,22 @@
     }
   }
 
-  function hidePwaUpdateToast() {
+  function hidePwaUpdateToast(immediate = false) {
     const toastEl = $('pwaUpdateToast');
-    if (toastEl) toastEl.classList.add('hidden');
     const shell = $('appShell');
     if (shell) shell.classList.remove('has-update-toast');
+    if (!toastEl || toastEl.classList.contains('hidden')) return;
+    clearTimeout(toastEl._closeTimer);
+    if (immediate) {
+      toastEl.classList.remove('is-closing');
+      toastEl.classList.add('hidden');
+      return;
+    }
+    toastEl.classList.add('is-closing');
+    toastEl._closeTimer = setTimeout(() => {
+      toastEl.classList.remove('is-closing');
+      toastEl.classList.add('hidden');
+    }, 185);
   }
 
   async function acceptPwaUpdate() {
@@ -1319,11 +1330,16 @@
   function showToast(message, durationMs = 2400) {
     const toast = $('toast');
     if (!toast) return;
-    toast.textContent = message;
-    toast.classList.remove('hidden');
     clearTimeout(showToast._timer);
+    clearTimeout(toast._closeTimer);
+    toast.textContent = message;
+    toast.classList.remove('hidden', 'is-closing');
     showToast._timer = setTimeout(() => {
-      toast.classList.add('hidden');
+      toast.classList.add('is-closing');
+      toast._closeTimer = setTimeout(() => {
+        toast.classList.remove('is-closing');
+        toast.classList.add('hidden');
+      }, 175);
     }, durationMs);
   }
 
@@ -2809,19 +2825,30 @@
     return syncInFlightPromise;
   }
 
+  function hideTransientPillSmooth(pill) {
+    if (!pill || pill.classList.contains('hidden')) return;
+    clearTimeout(pill._closeTimer);
+    pill.classList.add('is-closing');
+    pill._closeTimer = setTimeout(() => {
+      pill.classList.remove('is-closing');
+      pill.classList.add('hidden');
+    }, 165);
+  }
+
   function showPostSaveWhisper(accuracyMeters) {
     const pill = $('transientHudPill');
     if (!pill) return;
     clearTimeout(showPostSaveWhisper._timer);
+    clearTimeout(pill._closeTimer);
     state.transientMode = 'saved';
     $('transientHudText').textContent = `Salvato (±${Math.max(3, Math.round(accuracyMeters || 5))}m) · Aggiungi nota/ora`;
     $('transientProgressWrap').classList.add('hidden');
-    pill.classList.remove('hidden');
+    pill.classList.remove('hidden', 'is-closing');
 
     showPostSaveWhisper._timer = setTimeout(() => {
       if (state.transientMode === 'saved') {
-        pill.classList.add('hidden');
         state.transientMode = null;
+        hideTransientPillSmooth(pill);
       }
     }, 4200);
   }
@@ -3073,6 +3100,10 @@
     clearTimeout(sheetEl._closeTimer);
     sheetEl.classList.remove('hidden', 'is-closing', 'is-dragging');
     sheetEl.style.transform = '';
+    const shell = $('appShell');
+    if (shell) shell.classList.add('has-sheet-open');
+    const menuBtn = $('btnOpenMenu');
+    if (menuBtn) menuBtn.setAttribute('aria-expanded', String(state.activeSheet === 'menu'));
     const scrim = $('sheetScrim');
     if (scrim) {
       clearTimeout(scrim._closeTimer);
@@ -3084,7 +3115,7 @@
   function hideSheetElementSmooth(sheetEl, immediate = false) {
     if (!sheetEl || sheetEl.classList.contains('hidden')) return;
     clearTimeout(sheetEl._closeTimer);
-    sheetEl.classList.remove('is-dragging');
+    sheetEl.classList.remove('is-dragging', 'is-staggering-menu');
     sheetEl.style.transform = '';
     if (immediate) {
       sheetEl.classList.remove('is-closing');
@@ -3095,7 +3126,28 @@
     sheetEl._closeTimer = setTimeout(() => {
       sheetEl.classList.remove('is-closing');
       sheetEl.classList.add('hidden');
-    }, 220);
+    }, 255);
+  }
+
+  function syncSpotChipStates(activeQuickTime = null) {
+    const reasonVal = String(($('inputRemindReason') && $('inputRemindReason').value) || '').trim().toLowerCase();
+    const remindVal = String(($('inputRemindAt') && $('inputRemindAt').value) || '').trim();
+
+    document.querySelectorAll('[data-reason]').forEach((chip) => {
+      const targetReason = String(chip.getAttribute('data-reason') || '').trim().toLowerCase();
+      const matched = Boolean(
+        reasonVal && targetReason && (reasonVal === targetReason || reasonVal.includes(targetReason))
+      );
+      chip.classList.toggle('is-active', matched);
+      chip.setAttribute('aria-pressed', String(matched));
+    });
+
+    document.querySelectorAll('[data-quicktime]').forEach((chip) => {
+      const mode = chip.getAttribute('data-quicktime');
+      const matched = mode === 'clear' ? !remindVal : Boolean(remindVal && activeQuickTime === mode);
+      chip.classList.toggle('is-active', matched);
+      chip.setAttribute('aria-pressed', String(matched));
+    });
   }
 
   function openSpotSheet() {
@@ -3115,6 +3167,7 @@
     } else {
       $('inputRemindAt').value = '';
     }
+    syncSpotChipStates(null);
 
     state.activeSheet = 'spot';
     hideSheetElementSmooth($('menuSheet'), true);
@@ -3122,11 +3175,29 @@
     ensureUiHistoryPushed();
   }
 
-  function showMenuSubview(subviewName = null) {
+  function showMenuSubview(subviewName = null, options = {}) {
+    const prevSubview = state.menuSubview;
+    const isReducedMotion =
+      Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const immediate =
+      Boolean(options && options.immediate) ||
+      isReducedMotion ||
+      state.activeSheet !== 'menu' ||
+      prevSubview === subviewName;
+
     state.menuSubview = subviewName;
     const isRoot = !subviewName;
-    $('menuViewRoot').classList.toggle('hidden', !isRoot);
-    $('btnMenuBack').classList.toggle('hidden', isRoot);
+
+    const rootEl = $('menuViewRoot');
+    const backBtn = $('btnMenuBack');
+    const subviewNames = ['History', 'Share', 'Bluetooth', 'Settings'];
+    const allViewEls = [rootEl, ...subviewNames.map((n) => $(`menuView${n}`))].filter(Boolean);
+
+    clearTimeout(showMenuSubview._animTimer);
+    clearTimeout(backBtn && backBtn._hideTimer);
+    allViewEls.forEach((el) => {
+      el.classList.remove('is-push-in', 'is-push-out', 'is-pop-in', 'is-pop-out');
+    });
 
     const titles = {
       History: 'Storico parcheggi',
@@ -3151,10 +3222,75 @@
       renderShareAndBluetoothTools();
     }
 
-    ['History', 'Share', 'Bluetooth', 'Settings'].forEach((name) => {
-      const el = $(`menuView${name}`);
-      if (el) el.classList.toggle('hidden', name !== subviewName);
+    const menuBody = $('menuSheetBody');
+    if (menuBody) menuBody.scrollTop = 0;
+
+    if (immediate) {
+      if (backBtn) {
+        backBtn.classList.remove('is-hiding');
+        backBtn.classList.toggle('hidden', isRoot);
+      }
+      if (rootEl) rootEl.classList.toggle('hidden', !isRoot);
+      subviewNames.forEach((name) => {
+        const el = $(`menuView${name}`);
+        if (el) el.classList.toggle('hidden', name !== subviewName);
+      });
+      return;
+    }
+
+    const isPushingForward = Boolean(subviewName);
+    const outgoingEl = prevSubview ? $(`menuView${prevSubview}`) : rootEl;
+    const incomingEl = subviewName ? $(`menuView${subviewName}`) : rootEl;
+
+    // Header back button & directional title crossfade
+    const titleWrap = $('menuSheet') ? $('menuSheet').querySelector('.sheet-title-wrap') : null;
+    if (titleWrap) {
+      titleWrap.classList.remove('is-title-push', 'is-title-pop');
+      void titleWrap.offsetWidth;
+      titleWrap.classList.add(isPushingForward ? 'is-title-push' : 'is-title-pop');
+    }
+
+    if (backBtn) {
+      if (isRoot) {
+        backBtn.classList.add('is-hiding');
+        backBtn._hideTimer = setTimeout(() => {
+          if (!state.menuSubview) {
+            backBtn.classList.remove('is-hiding');
+            backBtn.classList.add('hidden');
+          }
+        }, 165);
+      } else {
+        backBtn.classList.remove('hidden', 'is-hiding');
+      }
+    }
+
+    // Hide any unrelated views, keep outgoing + incoming staged for 280ms GPU push/pop
+    allViewEls.forEach((el) => {
+      if (el !== outgoingEl && el !== incomingEl) {
+        el.classList.add('hidden');
+      }
     });
+
+    if (incomingEl) {
+      incomingEl.classList.remove('hidden');
+      incomingEl.classList.add(isPushingForward ? 'is-push-in' : 'is-pop-in');
+    }
+    if (outgoingEl && outgoingEl !== incomingEl) {
+      outgoingEl.classList.remove('hidden');
+      outgoingEl.classList.add(isPushingForward ? 'is-push-out' : 'is-pop-out');
+    }
+
+    showMenuSubview._animTimer = setTimeout(() => {
+      allViewEls.forEach((el) => {
+        el.classList.remove('is-push-in', 'is-push-out', 'is-pop-in', 'is-pop-out');
+        if (el !== incomingEl) {
+          el.classList.add('hidden');
+        }
+      });
+      if (titleWrap) {
+        titleWrap.classList.remove('is-title-push', 'is-title-pop');
+      }
+    }, 285);
   }
 
   const openMenuSubview = showMenuSubview;
@@ -3165,10 +3301,20 @@
       renderShareAndBluetoothTools();
       state.menuDomDirty = false;
     }
-    showMenuSubview(initialSubview);
+    showMenuSubview(initialSubview, { immediate: true });
     state.activeSheet = 'menu';
+    const menuEl = $('menuSheet');
+    if (menuEl) {
+      clearTimeout(menuEl._staggerTimer);
+      menuEl.classList.toggle('is-staggering-menu', !initialSubview);
+      if (!initialSubview) {
+        menuEl._staggerTimer = setTimeout(() => {
+          menuEl.classList.remove('is-staggering-menu');
+        }, 380);
+      }
+    }
     hideSheetElementSmooth($('spotDetailSheet'), true);
-    revealSheetElement($('menuSheet'));
+    revealSheetElement(menuEl);
     ensureUiHistoryPushed();
   }
 
@@ -3177,6 +3323,10 @@
     const hadOpen = Boolean(state.activeSheet);
     state.activeSheet = null;
     state.menuSubview = null;
+    const shell = $('appShell');
+    if (shell) shell.classList.remove('has-sheet-open');
+    const menuBtn = $('btnOpenMenu');
+    if (menuBtn) menuBtn.setAttribute('aria-expanded', 'false');
     if (document.activeElement && typeof document.activeElement.blur === 'function') {
       if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') {
         document.activeElement.blur();
@@ -3196,7 +3346,7 @@
         scrim._closeTimer = setTimeout(() => {
           scrim.classList.remove('is-closing');
           scrim.classList.add('hidden');
-        }, 220);
+        }, 255);
       }
     }
   }
@@ -3253,8 +3403,9 @@
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('width', '12');
-    svg.setAttribute('height', '12');
+    const size = kind === 'eye' || kind === 'pin' ? '13' : '12';
+    svg.setAttribute('width', size);
+    svg.setAttribute('height', size);
     svg.setAttribute('fill', 'none');
     svg.setAttribute('stroke', 'currentColor');
     svg.setAttribute('stroke-width', '2.2');
@@ -3269,6 +3420,22 @@
       const p = document.createElementNS(ns, 'polyline');
       p.setAttribute('points', '12 7 12 12 15.5 14');
       svg.append(c, p);
+    } else if (kind === 'eye') {
+      const p = document.createElementNS(ns, 'path');
+      p.setAttribute('d', 'M2.2 12s3.6-6.5 9.8-6.5 9.8 6.5 9.8 6.5-3.6 6.5-9.8 6.5S2.2 12 2.2 12Z');
+      const c = document.createElementNS(ns, 'circle');
+      c.setAttribute('cx', '12');
+      c.setAttribute('cy', '12');
+      c.setAttribute('r', '2.7');
+      svg.append(p, c);
+    } else if (kind === 'pin') {
+      const p = document.createElementNS(ns, 'path');
+      p.setAttribute('d', 'M12 21s-6.2-5-6.2-10.2a6.2 6.2 0 1 1 12.4 0C18.2 16 12 21 12 21Z');
+      const c = document.createElementNS(ns, 'circle');
+      c.setAttribute('cx', '12');
+      c.setAttribute('cy', '10.6');
+      c.setAttribute('r', '2.2');
+      svg.append(p, c);
     } else {
       const p1 = document.createElementNS(ns, 'path');
       p1.setAttribute('d', 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z');
@@ -3279,12 +3446,25 @@
     return svg;
   }
 
+  function createAuthorDotElement(driverName, baseClass = 'capsule-author-dot') {
+    const dot = document.createElement('span');
+    const roleClass =
+      driverName === 'Alice' ? ' is-alice' : driverName === 'Federico' ? '' : ' is-jeep';
+    dot.className = `${baseClass}${roleClass}`;
+    dot.setAttribute('aria-hidden', 'true');
+    return dot;
+  }
+
   function renderCapsuleMetaLine(current) {
     const metaEl = $('spotMetaLine');
     metaEl.textContent = '';
 
     if (!current) {
-      metaEl.textContent = `${state.profile} · Tieni premuto P per salvare`;
+      metaEl.appendChild(createAuthorDotElement(state.profile, 'capsule-author-dot'));
+      const emptyTxt = document.createElement('span');
+      emptyTxt.className = 'capsule-meta-base';
+      emptyTxt.textContent = `${state.profile} · Tieni premuto P per salvare`;
+      metaEl.appendChild(emptyTxt);
       return;
     }
 
@@ -3303,6 +3483,8 @@
     } else {
       $('menuUserDistLabel').textContent = 'Attiva';
     }
+
+    metaEl.appendChild(createAuthorDotElement(current.by, 'capsule-author-dot'));
 
     const baseSpan = document.createElement('span');
     baseSpan.className = 'capsule-meta-base';
@@ -3383,12 +3565,13 @@
 
       const top = document.createElement('div');
       top.className = 'history-top';
+      const dot = createAuthorDotElement(rec.by, 'history-author-dot');
       const who = document.createElement('span');
       who.className = 'history-who';
       who.textContent = rec.by;
       const meta = document.createElement('span');
       meta.textContent = `· ${rec.source === 'bluetooth' ? 'Bluetooth' : 'Manuale'} · ${formatRelativeTime(rec.ts)}`;
-      top.append(who, meta);
+      top.append(dot, who, meta);
 
       const addr = document.createElement('p');
       addr.className = 'history-addr';
@@ -3408,12 +3591,16 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'history-focus-btn';
-      btn.textContent = 'Vedi';
+      const btnLbl = document.createElement('span');
+      btnLbl.textContent = 'Vedi';
+      btn.append(createMiniSvgIcon('eye'), btnLbl);
 
       const restoreBtn = document.createElement('button');
       restoreBtn.type = 'button';
       restoreBtn.className = 'history-restore-btn';
-      restoreBtn.textContent = 'Metti qui';
+      const restoreLbl = document.createElement('span');
+      restoreLbl.textContent = 'Metti qui';
+      restoreBtn.append(createMiniSvgIcon('pin'), restoreLbl);
 
       const focusHistoryRecord = () => {
         closeAllSheets();
@@ -3697,6 +3884,10 @@
 
     const isIos = state.btOsTab === 'ios';
     const activeDriver = state.profile === 'Alice' ? 'Alice' : 'Federico';
+    const switcherEl = $('btOsSwitcher');
+    if (switcherEl) {
+      switcherEl.setAttribute('data-active-os', isIos ? 'ios' : 'android');
+    }
     $('btnBtAlice').classList.toggle('is-active', isIos);
     $('btnBtFederico').classList.toggle('is-active', !isIos);
     $('btStepsIos').classList.toggle('hidden', !isIos);
@@ -3740,6 +3931,10 @@
 
     const isDemo = state.mode === 'demo';
     $('menuFirebaseState').textContent = isDemo ? 'Locale' : 'Attivo';
+    const cloudIconWrap = document.querySelector('[data-openview="Settings"] .menu-row-icon');
+    if (cloudIconWrap) {
+      cloudIconWrap.classList.toggle('is-cloud-live', !isDemo);
+    }
     if (isDemo && !state.menuSubview) {
       $('syncStatusPill').textContent = 'Federico & Alice · Memoria locale';
     }
@@ -4174,13 +4369,24 @@
     state.radarRafId = window.requestAnimationFrame(renderRadarFrame);
   }
 
-  function hideUndoParkToast() {
+  function hideUndoParkToast(immediate = false) {
     clearTimeout(state.undoToastTimer);
     state.undoToastTimer = null;
-    const el = $('undoParkToast');
-    if (el) el.classList.add('hidden');
     const shell = $('appShell');
     if (shell) shell.classList.remove('has-undo-toast');
+    const el = $('undoParkToast');
+    if (!el || el.classList.contains('hidden')) return;
+    clearTimeout(el._closeTimer);
+    if (immediate) {
+      el.classList.remove('is-closing');
+      el.classList.add('hidden');
+      return;
+    }
+    el.classList.add('is-closing');
+    el._closeTimer = setTimeout(() => {
+      el.classList.remove('is-closing');
+      el.classList.add('hidden');
+    }, 185);
   }
 
   function showUndoParkToast(createdId, snapshotRecords) {
@@ -4192,12 +4398,12 @@
     const shell = $('appShell');
     if (shell) shell.classList.add('has-undo-toast');
     clearTimeout(state.undoToastTimer);
-    el.classList.remove('hidden');
+    clearTimeout(el._closeTimer);
+    el.classList.remove('hidden', 'is-closing');
     state.undoToastTimer = setTimeout(() => {
-      el.classList.add('hidden');
-      if (shell) shell.classList.remove('has-undo-toast');
       state.undoRecordsSnapshot = null;
       state.undoCreatedId = null;
+      hideUndoParkToast(false);
     }, 8000);
   }
 
@@ -4280,7 +4486,9 @@
     $('btnRadarIosPerm').classList.toggle('hidden', !needsIosBtn);
 
     // Reveal overlay and paint Frame #1 BEFORE starting geolocation IPC!
-    $('radarOverlay').classList.remove('hidden');
+    const radarEl = $('radarOverlay');
+    clearTimeout(radarEl._closeTimer);
+    radarEl.classList.remove('hidden', 'is-closing');
     cancelAnimationFrame(state.radarRafId);
     renderRadarFrame(performance.now());
 
@@ -4301,11 +4509,26 @@
       navigator.geolocation.clearWatch(state.radarWatchId);
       state.radarWatchId = null;
     }
-    $('radarOverlay').classList.add('hidden');
     if (jeep3d && !document.hidden) {
       jeep3d.setPaused(false);
     }
     updateMapGeoJSONAnd3DPose();
+    const radarEl = $('radarOverlay');
+    clearTimeout(radarEl._closeTimer);
+    const isReducedMotion =
+      Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (isReducedMotion) {
+      radarEl.classList.remove('is-closing');
+      radarEl.classList.add('hidden');
+    } else {
+      radarEl.classList.add('is-closing');
+      radarEl._closeTimer = setTimeout(() => {
+        if (!state.radarOpen) {
+          radarEl.classList.remove('is-closing');
+          radarEl.classList.add('hidden');
+        }
+      }, 215);
+    }
   }
 
   function bindSheetSwipeGestures() {
@@ -4484,6 +4707,12 @@
       state.btOsTab = state.profile === 'Alice' ? 'ios' : 'android';
       state.menuDomDirty = true;
       vibrateSafe(10);
+      const pillBtn = $('btnProfileSwitch');
+      clearTimeout(pillBtn._keyTurnTimer);
+      pillBtn.classList.add('is-switching-driver');
+      pillBtn._keyTurnTimer = setTimeout(() => {
+        pillBtn.classList.remove('is-switching-driver');
+      }, 320);
       updateProfileUI();
       renderCapsuleMetaLine(state.records[0]);
       showToast(`Profilo attivo: ${state.profile}`, 1400);
@@ -4638,15 +4867,16 @@
       if (!pill) return;
       clearTimeout(showPostSaveWhisper._timer);
       if (visible) {
+        clearTimeout(pill._closeTimer);
         state.transientMode = 'gnss';
         $('transientHudText').textContent = text;
         $('transientProgressWrap').classList.remove('hidden');
         const clamped = Math.max(0.08, Math.min(1, progress));
         $('gnssProgressFill').style.transform = `scaleX(${clamped.toFixed(3)})`;
-        pill.classList.remove('hidden');
+        pill.classList.remove('hidden', 'is-closing');
       } else if (state.transientMode === 'gnss') {
-        pill.classList.add('hidden');
         state.transientMode = null;
+        hideTransientPillSmooth(pill);
       }
     }
 
@@ -5070,6 +5300,7 @@
     document.querySelectorAll('[data-reason]').forEach((chip) => {
       chip.addEventListener('click', () => {
         $('inputRemindReason').value = chip.getAttribute('data-reason') || '';
+        syncSpotChipStates(state._lastQuickTimeChip || null);
       });
     });
 
@@ -5078,6 +5309,8 @@
         const mode = chip.getAttribute('data-quicktime');
         if (mode === 'clear') {
           $('inputRemindAt').value = '';
+          state._lastQuickTimeChip = 'clear';
+          syncSpotChipStates('clear');
           return;
         }
         const target = new Date();
@@ -5091,7 +5324,18 @@
           .toISOString()
           .slice(0, 16);
         $('inputRemindAt').value = localIso;
+        state._lastQuickTimeChip = mode;
+        syncSpotChipStates(mode);
       });
+    });
+
+    $('inputRemindReason').addEventListener('input', () => {
+      syncSpotChipStates(state._lastQuickTimeChip || null);
+    });
+
+    $('inputRemindAt').addEventListener('input', () => {
+      state._lastQuickTimeChip = null;
+      syncSpotChipStates(null);
     });
 
     $('noteReminderForm').addEventListener('submit', async (ev) => {
@@ -5134,12 +5378,48 @@
     });
 
     // 8. Share Magic Link, Bluetooth Configurator & Firebase Settings
+    function flashCopyButtonState(btn) {
+      if (!btn) return;
+      const textSpan = btn.querySelector('.copy-btn-text');
+      const defaultLabel =
+        btn.getAttribute('data-copylabel') || (textSpan ? textSpan.textContent : btn.textContent);
+      vibrateSafe(10);
+      btn.classList.add('is-copied');
+      if (textSpan) {
+        textSpan.textContent = 'Copiato!';
+      } else {
+        btn.textContent = 'Copiato!';
+      }
+      if (btn._copyTimer) clearTimeout(btn._copyTimer);
+      btn._copyTimer = setTimeout(() => {
+        btn.classList.remove('is-copied');
+        if (textSpan) {
+          textSpan.textContent = defaultLabel;
+        } else {
+          btn.textContent = defaultLabel;
+        }
+      }, 1800);
+    }
+
     $('btnCopyMagicLink').addEventListener('click', async () => {
+      const btn = $('btnCopyMagicLink');
+      const input = $('magicLinkOutput');
       try {
-        await navigator.clipboard.writeText($('magicLinkOutput').value);
+        await navigator.clipboard.writeText(input.value);
+        flashCopyButtonState(btn);
         showToast('Link per Alice copiato!');
       } catch {
-        $('magicLinkOutput').select();
+        input.focus();
+        input.select();
+        try {
+          input.setSelectionRange(0, 99999);
+          if (document.execCommand('copy')) {
+            flashCopyButtonState(btn);
+            showToast('Link per Alice copiato!');
+          }
+        } catch {
+          // Selection remains highlighted
+        }
       }
     });
 
@@ -5163,6 +5443,7 @@
 
     ['btnBtAlice', 'btnBtFederico'].forEach((id) => {
       $(id).addEventListener('click', () => {
+        vibrateSafe(8);
         state.btOsTab = $(id).getAttribute('data-btos');
         renderShareAndBluetoothTools();
       });
@@ -5174,27 +5455,17 @@
         if (!target) return;
         const shouldTrim = btn.getAttribute('data-copytrim') === '1';
         const textToCopy = shouldTrim ? String(target.value || '').trim() : String(target.value || '');
-        const defaultLabel = btn.getAttribute('data-copylabel') || btn.textContent;
-        const flashCopied = () => {
-          vibrateSafe(10);
-          btn.classList.add('is-copied');
-          btn.textContent = 'Copiato!';
-          if (btn._copyTimer) clearTimeout(btn._copyTimer);
-          btn._copyTimer = setTimeout(() => {
-            btn.classList.remove('is-copied');
-            btn.textContent = defaultLabel;
-          }, 1800);
-        };
         try {
           await navigator.clipboard.writeText(textToCopy);
-          flashCopied();
+          flashCopyButtonState(btn);
           showToast('Copiato negli appunti!');
         } catch {
           target.focus();
           target.select();
           try {
+            target.setSelectionRange(0, 99999);
             if (document.execCommand('copy')) {
-              flashCopied();
+              flashCopyButtonState(btn);
               showToast('Copiato negli appunti!');
             }
           } catch {
